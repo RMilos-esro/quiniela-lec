@@ -6,6 +6,8 @@ import 'package:go_router/go_router.dart';
 
 import '../../features/auth/login_page.dart';
 import '../../features/auth/profile_page.dart';
+import '../../features/teams/team_detail_page.dart';
+import '../../features/teams/teams_page.dart';
 import '../shell/app_shell.dart';
 import '../shell/placeholder_page.dart';
 import '../supabase/supabase_client.dart';
@@ -23,6 +25,17 @@ class _AuthRefresh extends ChangeNotifier {
     _sub.cancel();
     super.dispose();
   }
+}
+
+StatefulShellBranch _placeholderBranch(String path, String title) {
+  return StatefulShellBranch(
+    routes: [
+      GoRoute(
+        path: path,
+        builder: (context, state) => PlaceholderPage(title: title),
+      ),
+    ],
+  );
 }
 
 final routerProvider = Provider<GoRouter>((ref) {
@@ -45,19 +58,29 @@ final routerProvider = Provider<GoRouter>((ref) {
         path: '/perfil',
         builder: (context, state) => const ProfilePage(),
       ),
+      // El orden de las ramas debe coincidir con AppShell.tabs.
       StatefulShellRoute.indexedStack(
         builder: (context, state, shell) => AppShell(shell: shell),
         branches: [
-          for (final tab in AppShell.tabs)
-            StatefulShellBranch(
-              routes: [
-                GoRoute(
-                  path: tab.path,
-                  builder: (context, state) =>
-                      PlaceholderPage(title: tab.label),
-                ),
-              ],
-            ),
+          _placeholderBranch('/', 'Inicio'),
+          StatefulShellBranch(
+            routes: [
+              GoRoute(
+                path: '/equipos',
+                builder: (context, state) => const TeamsPage(),
+                routes: [
+                  GoRoute(
+                    path: ':teamId',
+                    builder: (context, state) =>
+                        TeamDetailPage(teamId: state.pathParameters['teamId']!),
+                  ),
+                ],
+              ),
+            ],
+          ),
+          _placeholderBranch('/quiniela', 'Quiniela'),
+          _placeholderBranch('/ligas', 'Ligas'),
+          _placeholderBranch('/ranking', 'Ranking'),
         ],
       ),
     ],
