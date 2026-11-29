@@ -20,4 +20,18 @@ Future<bool> signInWithGoogle() {
   );
 }
 
+Future<AuthResponse> signInWithEmailPassword({
+  required String email,
+  required String password,
+}) {
+  return supabase.auth.signInWithPassword(email: email, password: password);
+}
+
+Future<AuthResponse> signUpWithEmailPassword({
+  required String email,
+  required String password,
+}) {
+  return supabase.auth.signUp(email: email, password: password);
+}
+
 Future<void> signOut() => supabase.auth.signOut();

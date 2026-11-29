@@ -1,9 +1,12 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 
 import '../../core/supabase/supabase_client.dart';
+import 'auth_providers.dart';
 import 'auth_service.dart';
 
-class ProfilePage extends StatelessWidget {
+class ProfilePage extends ConsumerWidget {
   const ProfilePage({super.key});
 
   Future<String?> _loadUsername() async {
@@ -18,8 +21,10 @@ class ProfilePage extends StatelessWidget {
   }
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final user = supabase.auth.currentUser;
+    final adminStatus = ref.watch(isAdminProvider);
+    final isAdmin = adminStatus.asData?.value == true;
 
     return Scaffold(
       appBar: AppBar(title: const Text('Perfil')),
@@ -50,7 +55,25 @@ class ProfilePage extends StatelessWidget {
                 ),
                 const SizedBox(height: 8),
                 Text(user?.email ?? ''),
+                if (adminStatus.hasError) ...[
+                  const SizedBox(height: 8),
+                  Text(
+                    'No se pudo comprobar el acceso de administrador.',
+                    textAlign: TextAlign.center,
+                    style: TextStyle(
+                      color: Theme.of(context).colorScheme.error,
+                    ),
+                  ),
+                ],
                 const SizedBox(height: 24),
+                if (isAdmin) ...[
+                  FilledButton.tonalIcon(
+                    onPressed: () => context.push('/admin'),
+                    icon: const Icon(Icons.admin_panel_settings_outlined),
+                    label: const Text('Panel de administración'),
+                  ),
+                  const SizedBox(height: 12),
+                ],
                 OutlinedButton.icon(
                   onPressed: signOut,
                   icon: const Icon(Icons.logout),

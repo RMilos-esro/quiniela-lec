@@ -4,11 +4,16 @@ import '../../core/supabase/supabase_client.dart';
 
 const roleOrder = ['TOP', 'JUNGLE', 'MID', 'ADC', 'SUPPORT'];
 
-class Split {
-  const Split({required this.id, required this.name});
+class SeasonSplit {
+  const SeasonSplit({
+    required this.id,
+    required this.name,
+    required this.startsAt,
+  });
 
   final String id;
   final String name;
+  final DateTime startsAt;
 }
 
 class Team {
@@ -49,15 +54,19 @@ class RosterEntry {
 }
 
 /// El split mas reciente (por fecha de inicio).
-final currentSplitProvider = FutureProvider<Split>((ref) async {
+final currentSplitProvider = FutureProvider<SeasonSplit>((ref) async {
   final client = ref.watch(supabaseClientProvider);
   final row = await client
       .from('splits')
-      .select('id, name')
+      .select('id, name, starts_at')
       .order('starts_at', ascending: false)
       .limit(1)
       .single();
-  return Split(id: row['id'] as String, name: row['name'] as String);
+  return SeasonSplit(
+    id: row['id'] as String,
+    name: row['name'] as String,
+    startsAt: DateTime.parse(row['starts_at'] as String),
+  );
 });
 
 /// Todas las plantillas del split actual, en una sola consulta.

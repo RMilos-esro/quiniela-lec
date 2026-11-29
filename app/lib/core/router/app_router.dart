@@ -4,8 +4,13 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../features/admin/admin_page.dart';
 import '../../features/auth/login_page.dart';
 import '../../features/auth/profile_page.dart';
+import '../../features/predictions/quiniela_page.dart';
+import '../../features/preseason/preseason_page.dart';
+import '../../features/schedule/home_page.dart';
+import '../../features/schedule/schedule_page.dart';
 import '../../features/teams/team_detail_page.dart';
 import '../../features/teams/teams_page.dart';
 import '../shell/app_shell.dart';
@@ -58,11 +63,25 @@ final routerProvider = Provider<GoRouter>((ref) {
         path: '/perfil',
         builder: (context, state) => const ProfilePage(),
       ),
+      GoRoute(path: '/admin', builder: (context, state) => const AdminPage()),
       // El orden de las ramas debe coincidir con AppShell.tabs.
       StatefulShellRoute.indexedStack(
         builder: (context, state, shell) => AppShell(shell: shell),
         branches: [
-          _placeholderBranch('/', 'Inicio'),
+          StatefulShellBranch(
+            routes: [
+              GoRoute(
+                path: '/',
+                builder: (context, state) => const HomePage(),
+                routes: [
+                  GoRoute(
+                    path: 'calendario',
+                    builder: (context, state) => const SchedulePage(),
+                  ),
+                ],
+              ),
+            ],
+          ),
           StatefulShellBranch(
             routes: [
               GoRoute(
@@ -78,7 +97,20 @@ final routerProvider = Provider<GoRouter>((ref) {
               ),
             ],
           ),
-          _placeholderBranch('/quiniela', 'Quiniela'),
+          StatefulShellBranch(
+            routes: [
+              GoRoute(
+                path: '/quiniela',
+                builder: (context, state) => const QuinielaPage(),
+                routes: [
+                  GoRoute(
+                    path: 'pretemporada',
+                    builder: (context, state) => const PreseasonPage(),
+                  ),
+                ],
+              ),
+            ],
+          ),
           _placeholderBranch('/ligas', 'Ligas'),
           _placeholderBranch('/ranking', 'Ranking'),
         ],
