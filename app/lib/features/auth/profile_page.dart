@@ -1,13 +1,22 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../core/supabase/supabase_client.dart';
+import '../leagues/leagues_data.dart';
 import 'auth_providers.dart';
 import 'auth_service.dart';
 
-class ProfilePage extends ConsumerWidget {
+class ProfilePage extends ConsumerStatefulWidget {
   const ProfilePage({super.key});
+
+  @override
+  ConsumerState<ProfilePage> createState() => _ProfilePageState();
+}
+
+class _ProfilePageState extends ConsumerState<ProfilePage> {
+  late Future<String?> _username = _loadUsername();
 
   Future<String?> _loadUsername() async {
     final uid = supabase.auth.currentUser?.id;
@@ -20,11 +29,49 @@ class ProfilePage extends ConsumerWidget {
     return row?['username'] as String?;
   }
 
+  Future<void> _editUsername(String current) async {
+    final name = await showDialog<String>(
+      context: context,
+      builder: (ctx) => _UsernameDialog(initial: current),
+    );
+    if (name == null || name == current || !mounted) return;
+
+    final messenger = ScaffoldMessenger.of(context);
+    try {
+      await supabase
+          .from('profiles')
+          .update({'username': name})
+          .eq('id', supabase.auth.currentUser!.id);
+      ref.invalidate(globalLeaderboardProvider);
+      ref.invalidate(leagueLeaderboardProvider);
+      ref.invalidate(leaguePicksProvider);
+      if (mounted) setState(() => _username = _loadUsername());
+      messenger.showSnackBar(
+        const SnackBar(content: Text('Nombre actualizado.')),
+      );
+    } on PostgrestException catch (e) {
+      messenger.showSnackBar(
+        SnackBar(
+          content: Text(
+            e.code == '23505'
+                ? 'Ese nombre ya está en uso.'
+                : 'No se pudo cambiar el nombre: ${e.message}',
+          ),
+        ),
+      );
+    }
+  }
+
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  Widget build(BuildContext context) {
     final user = supabase.auth.currentUser;
-    final adminStatus = ref.watch(isAdminProvider);
-    final isAdmin = adminStatus.asData?.value == true;
+    final isAdmin = ref
+        .watch(isAdminProvider)
+        .when(
+          data: (v) => v,
+          loading: () => false,
+          error: (error, stack) => false,
+        );
 
     return Scaffold(
       appBar: AppBar(title: const Text('Perfil')),
@@ -37,34 +84,37 @@ class ProfilePage extends ConsumerWidget {
               mainAxisSize: MainAxisSize.min,
               children: [
                 FutureBuilder<String?>(
-                  future: _loadUsername(),
+                  future: _username,
                   builder: (context, snap) {
-                    final String text;
+                    final style = Theme.of(context).textTheme.headlineSmall;
                     if (snap.hasError) {
-                      text = 'No se pudo cargar el perfil';
-                    } else if (snap.connectionState != ConnectionState.done) {
-                      text = 'Cargando…';
-                    } else {
-                      text = snap.data ?? 'Sin perfil';
+                      return Text('No se pudo cargar el perfil', style: style);
                     }
-                    return Text(
-                      text,
-                      style: Theme.of(context).textTheme.headlineSmall,
+                    if (snap.connectionState != ConnectionState.done) {
+                      return Text('Cargando…', style: style);
+                    }
+                    final name = snap.data ?? 'Sin perfil';
+                    return Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Flexible(child: Text(name, style: style)),
+                        if (snap.data != null)
+                          IconButton(
+                            tooltip: 'Cambiar nombre',
+                            icon: const Icon(Icons.edit_outlined),
+                            onPressed: () => _editUsername(name),
+                          ),
+                      ],
                     );
                   },
                 ),
+                const SizedBox(height: 4),
+                Text(
+                  'Este nombre se ve en los rankings.',
+                  style: Theme.of(context).textTheme.bodySmall,
+                ),
                 const SizedBox(height: 8),
                 Text(user?.email ?? ''),
-                if (adminStatus.hasError) ...[
-                  const SizedBox(height: 8),
-                  Text(
-                    'No se pudo comprobar el acceso de administrador.',
-                    textAlign: TextAlign.center,
-                    style: TextStyle(
-                      color: Theme.of(context).colorScheme.error,
-                    ),
-                  ),
-                ],
                 const SizedBox(height: 24),
                 if (isAdmin) ...[
                   FilledButton.tonalIcon(
@@ -84,6 +134,56 @@ class ProfilePage extends ConsumerWidget {
           ),
         ),
       ),
+    );
+  }
+}
+
+class _UsernameDialog extends StatefulWidget {
+  const _UsernameDialog({required this.initial});
+
+  final String initial;
+
+  @override
+  State<_UsernameDialog> createState() => _UsernameDialogState();
+}
+
+class _UsernameDialogState extends State<_UsernameDialog> {
+  late final TextEditingController _controller = TextEditingController(
+    text: widget.initial,
+  );
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final name = _controller.text.trim();
+    final valid = name.length >= 3 && name.length <= 30;
+    return AlertDialog(
+      title: const Text('Nombre de usuario'),
+      content: TextField(
+        controller: _controller,
+        autofocus: true,
+        maxLength: 30,
+        onChanged: (_) => setState(() {}),
+        decoration: const InputDecoration(
+          helperText:
+              'Entre 3 y 30 caracteres. Lo verán todos en los rankings.',
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(context),
+          child: const Text('Cancelar'),
+        ),
+        FilledButton(
+          onPressed: valid ? () => Navigator.pop(context, name) : null,
+          child: const Text('Guardar'),
+        ),
+      ],
     );
   }
 }
