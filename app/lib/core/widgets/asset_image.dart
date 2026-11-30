@@ -1,5 +1,14 @@
 import 'package:flutter/material.dart';
 
+/// Pon --dart-define=SHOW_ART=false para ocultar logos y fotos de equipos y
+/// jugadores (por ejemplo, si alguien te pide que los retires). Ojo: solo los
+/// oculta; para dejar de distribuirlos hay que quitar esas carpetas del
+/// pubspec.yaml.
+const bool kShowOfficialArt = bool.fromEnvironment(
+  'SHOW_ART',
+  defaultValue: true,
+);
+
 /// Muestra una imagen guardada en la base de datos como ruta relativa a
 /// `assets/` (por ejemplo `equipos/G2/logo.png`).
 class AssetPic extends StatelessWidget {
@@ -17,7 +26,7 @@ class AssetPic extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final p = path;
-    if (p == null || p.isEmpty) return const _Missing();
+    if (!kShowOfficialArt || p == null || p.isEmpty) return const _Missing();
     return Image.asset(
       'assets/$p',
       fit: fit,

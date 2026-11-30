@@ -30,7 +30,7 @@ class _AuthRefresh extends ChangeNotifier {
       final uid = state.session?.user.id;
       if (uid != null && uid != _ensuredFor) {
         _ensuredFor = uid;
-        _ensureProfile(client);
+        unawaited(_ensureProfile(client, uid));
       }
       notifyListeners();
     });
@@ -39,11 +39,12 @@ class _AuthRefresh extends ChangeNotifier {
   late final StreamSubscription<AuthState> _sub;
   String? _ensuredFor;
 
-  Future<void> _ensureProfile(SupabaseClient client) async {
+  Future<void> _ensureProfile(SupabaseClient client, String uid) async {
     try {
       await client.rpc('ensure_profile');
-    } catch (_) {
-      // Si falla no bloqueamos la app; el SQL de reparacion lo cubre.
+    } on PostgrestException catch (error) {
+      if (_ensuredFor == uid) _ensuredFor = null;
+      debugPrint('Could not ensure profile (${error.code}): ${error.message}');
     }
   }
 

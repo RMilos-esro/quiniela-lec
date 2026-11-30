@@ -1,9 +1,12 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../core/supabase/supabase_client.dart';
+import '../../core/widgets/legal_notice.dart';
 import '../leagues/leagues_data.dart';
 import 'auth_providers.dart';
 import 'auth_service.dart';
@@ -62,6 +65,17 @@ class _ProfilePageState extends ConsumerState<ProfilePage> {
     }
   }
 
+  /// Solo en modo debug: copia el token de sesion para las pruebas de seguridad.
+  Future<void> _copyDebugToken() async {
+    final messenger = ScaffoldMessenger.of(context);
+    final token = supabase.auth.currentSession?.accessToken;
+    if (token == null) return;
+    await Clipboard.setData(ClipboardData(text: token));
+    messenger.showSnackBar(
+      const SnackBar(content: Text('Token copiado (no lo compartas).')),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final user = supabase.auth.currentUser;
@@ -76,60 +90,75 @@ class _ProfilePageState extends ConsumerState<ProfilePage> {
     return Scaffold(
       appBar: AppBar(title: const Text('Perfil')),
       body: Center(
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 400),
-          child: Padding(
-            padding: const EdgeInsets.all(24),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                FutureBuilder<String?>(
-                  future: _username,
-                  builder: (context, snap) {
-                    final style = Theme.of(context).textTheme.headlineSmall;
-                    if (snap.hasError) {
-                      return Text('No se pudo cargar el perfil', style: style);
-                    }
-                    if (snap.connectionState != ConnectionState.done) {
-                      return Text('Cargando…', style: style);
-                    }
-                    final name = snap.data ?? 'Sin perfil';
-                    return Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Flexible(child: Text(name, style: style)),
-                        if (snap.data != null)
-                          IconButton(
-                            tooltip: 'Cambiar nombre',
-                            icon: const Icon(Icons.edit_outlined),
-                            onPressed: () => _editUsername(name),
-                          ),
-                      ],
-                    );
-                  },
-                ),
-                const SizedBox(height: 4),
-                Text(
-                  'Este nombre se ve en los rankings.',
-                  style: Theme.of(context).textTheme.bodySmall,
-                ),
-                const SizedBox(height: 8),
-                Text(user?.email ?? ''),
-                const SizedBox(height: 24),
-                if (isAdmin) ...[
-                  FilledButton.tonalIcon(
-                    onPressed: () => context.push('/admin'),
-                    icon: const Icon(Icons.admin_panel_settings_outlined),
-                    label: const Text('Panel de administración'),
+        child: SingleChildScrollView(
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 400),
+            child: Padding(
+              padding: const EdgeInsets.all(24),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  FutureBuilder<String?>(
+                    future: _username,
+                    builder: (context, snap) {
+                      final style = Theme.of(context).textTheme.headlineSmall;
+                      if (snap.hasError) {
+                        return Text(
+                          'No se pudo cargar el perfil',
+                          style: style,
+                        );
+                      }
+                      if (snap.connectionState != ConnectionState.done) {
+                        return Text('Cargando…', style: style);
+                      }
+                      final name = snap.data ?? 'Sin perfil';
+                      return Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Flexible(child: Text(name, style: style)),
+                          if (snap.data != null)
+                            IconButton(
+                              tooltip: 'Cambiar nombre',
+                              icon: const Icon(Icons.edit_outlined),
+                              onPressed: () => _editUsername(name),
+                            ),
+                        ],
+                      );
+                    },
                   ),
-                  const SizedBox(height: 12),
+                  const SizedBox(height: 4),
+                  Text(
+                    'Este nombre se ve en los rankings.',
+                    style: Theme.of(context).textTheme.bodySmall,
+                  ),
+                  const SizedBox(height: 8),
+                  Text(user?.email ?? ''),
+                  const SizedBox(height: 24),
+                  if (isAdmin) ...[
+                    FilledButton.tonalIcon(
+                      onPressed: () => context.push('/admin'),
+                      icon: const Icon(Icons.admin_panel_settings_outlined),
+                      label: const Text('Panel de administración'),
+                    ),
+                    const SizedBox(height: 12),
+                  ],
+                  OutlinedButton.icon(
+                    onPressed: signOut,
+                    icon: const Icon(Icons.logout),
+                    label: const Text('Cerrar sesión'),
+                  ),
+                  if (kDebugMode) ...[
+                    const SizedBox(height: 12),
+                    TextButton.icon(
+                      onPressed: _copyDebugToken,
+                      icon: const Icon(Icons.bug_report_outlined),
+                      label: const Text('Copiar token (solo depuración)'),
+                    ),
+                  ],
+                  const SizedBox(height: 32),
+                  const LegalNotice(),
                 ],
-                OutlinedButton.icon(
-                  onPressed: signOut,
-                  icon: const Icon(Icons.logout),
-                  label: const Text('Cerrar sesión'),
-                ),
-              ],
+              ),
             ),
           ),
         ),
