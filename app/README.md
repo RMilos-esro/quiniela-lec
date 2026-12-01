@@ -14,3 +14,10 @@ A few resources to get you started if this is your first Flutter project:
 For help getting started with Flutter development, view the
 [online documentation](https://docs.flutter.dev/), which offers tutorials,
 samples, guidance on mobile development, and a full API reference.
+
+## Cloudflare Pages
+
+Configure the Pages project with `app` as its root directory, run
+`bash ./cloudflare-build.sh` as the build command, and set `build/web` as the
+output directory. The script installs the pinned Flutter SDK before building
+the static web app.
