@@ -26,6 +26,66 @@ void main() {
     expect(stats.winRatePercent, closeTo(400 / 7, 0.001));
   });
 
+  test('sorts champions by win rate in either direction', () {
+    const champions = [
+      PlayerChampionStats(champion: 'Ahri', games: 10, wins: 5),
+      PlayerChampionStats(champion: 'Garen', games: 2, wins: 0),
+      PlayerChampionStats(champion: 'Zed', games: 5, wins: 4),
+    ];
+
+    final ascending = sortPlayerChampionStats(
+      champions,
+      sortBy: PlayerChampionSortOption.winRate,
+      ascending: true,
+    );
+    final descending = sortPlayerChampionStats(
+      champions,
+      sortBy: PlayerChampionSortOption.winRate,
+      ascending: false,
+    );
+
+    expect(ascending.map((champion) => champion.champion), [
+      'Garen',
+      'Ahri',
+      'Zed',
+    ]);
+    expect(descending.map((champion) => champion.champion), [
+      'Zed',
+      'Ahri',
+      'Garen',
+    ]);
+  });
+
+  test('sorts champions by pick count in either direction', () {
+    const champions = [
+      PlayerChampionStats(champion: 'Ahri', games: 10, wins: 5),
+      PlayerChampionStats(champion: 'Garen', games: 2, wins: 0),
+      PlayerChampionStats(champion: 'Zed', games: 5, wins: 4),
+    ];
+
+    final ascending = sortPlayerChampionStats(
+      champions,
+      sortBy: PlayerChampionSortOption.games,
+      ascending: true,
+    );
+    final descending = sortPlayerChampionStats(
+      champions,
+      sortBy: PlayerChampionSortOption.games,
+      ascending: false,
+    );
+
+    expect(ascending.map((champion) => champion.champion), [
+      'Garen',
+      'Zed',
+      'Ahri',
+    ]);
+    expect(descending.map((champion) => champion.champion), [
+      'Ahri',
+      'Zed',
+      'Garen',
+    ]);
+  });
+
   test('calculates KDA for a champion from its totals', () {
     const stats = PlayerChampionStats(
       champion: 'Ahri',

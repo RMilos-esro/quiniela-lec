@@ -22,6 +22,8 @@ class PlayerDetailPage extends ConsumerStatefulWidget {
 
 class _PlayerDetailPageState extends ConsumerState<PlayerDetailPage> {
   String? _selectedCompetition;
+  PlayerChampionSortOption _championSort = PlayerChampionSortOption.games;
+  bool _championSortAscending = false;
 
   @override
   Widget build(BuildContext context) {
@@ -86,6 +88,13 @@ class _PlayerDetailPageState extends ConsumerState<PlayerDetailPage> {
         : seasons.firstWhere(
             (season) => season.competition == _selectedCompetition,
             orElse: () => seasons.first,
+          );
+    final sortedChampions = selected == null
+        ? const <PlayerChampionStats>[]
+        : sortPlayerChampionStats(
+            selected.champions,
+            sortBy: _championSort,
+            ascending: _championSortAscending,
           );
 
     return ListView(
@@ -171,41 +180,58 @@ class _PlayerDetailPageState extends ConsumerState<PlayerDetailPage> {
             ),
           ),
           const SizedBox(height: 8),
-          GridView.count(
-            crossAxisCount: 2,
-            shrinkWrap: true,
-            physics: const NeverScrollableScrollPhysics(),
-            childAspectRatio: 1.75,
-            mainAxisSpacing: 8,
-            crossAxisSpacing: 8,
-            children: [
-              _MetricCard(
-                icon: Icons.sports_esports,
-                label: 'Partidas',
-                value: '${selected.games}',
+          Center(
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 960),
+              child: LayoutBuilder(
+                builder: (context, constraints) {
+                  final crossAxisCount = constraints.maxWidth >= 900
+                      ? 5
+                      : constraints.maxWidth >= 600
+                      ? 3
+                      : 2;
+                  return GridView(
+                    gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+                      crossAxisCount: crossAxisCount,
+                      mainAxisExtent: 82,
+                      mainAxisSpacing: 8,
+                      crossAxisSpacing: 8,
+                    ),
+                    shrinkWrap: true,
+                    physics: const NeverScrollableScrollPhysics(),
+                    children: [
+                      _MetricCard(
+                        icon: Icons.sports_esports,
+                        label: 'Partidas',
+                        value: '${selected.games}',
+                      ),
+                      _MetricCard(
+                        icon: Icons.emoji_events_outlined,
+                        label: 'Victorias',
+                        value: '${selected.wins}/${selected.games}',
+                        detail:
+                            '${selected.winRatePercent.toStringAsFixed(1)}% WR',
+                      ),
+                      _MetricCard(
+                        icon: Icons.query_stats,
+                        label: 'KDA',
+                        value: selected.kda?.toStringAsFixed(2) ?? '—',
+                      ),
+                      _MetricCard(
+                        icon: Icons.bolt,
+                        label: 'Daño/min',
+                        value: selected.dpm?.toStringAsFixed(1) ?? '—',
+                      ),
+                      _MetricCard(
+                        icon: Icons.visibility_outlined,
+                        label: 'Visión/min',
+                        value: selected.vspm?.toStringAsFixed(2) ?? '—',
+                      ),
+                    ],
+                  );
+                },
               ),
-              _MetricCard(
-                icon: Icons.emoji_events_outlined,
-                label: 'Victorias',
-                value: '${selected.wins}/${selected.games}',
-                detail: '${selected.winRatePercent.toStringAsFixed(1)}% WR',
-              ),
-              _MetricCard(
-                icon: Icons.query_stats,
-                label: 'KDA',
-                value: selected.kda?.toStringAsFixed(2) ?? '—',
-              ),
-              _MetricCard(
-                icon: Icons.bolt,
-                label: 'Daño/min',
-                value: selected.dpm?.toStringAsFixed(1) ?? '—',
-              ),
-              _MetricCard(
-                icon: Icons.visibility_outlined,
-                label: 'Visión/min',
-                value: selected.vspm?.toStringAsFixed(2) ?? '—',
-              ),
-            ],
+            ),
           ),
           const SizedBox(height: 24),
           Row(
@@ -223,6 +249,51 @@ class _PlayerDetailPageState extends ConsumerState<PlayerDetailPage> {
             ],
           ),
           const SizedBox(height: 8),
+          if (selected.champions.isNotEmpty) ...[
+            Row(
+              children: [
+                Text('Ordenar por', style: theme.textTheme.labelLarge),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: DropdownButtonHideUnderline(
+                    child: DropdownButton<PlayerChampionSortOption>(
+                      value: _championSort,
+                      isExpanded: true,
+                      items: const [
+                        DropdownMenuItem(
+                          value: PlayerChampionSortOption.winRate,
+                          child: Text('% de victorias'),
+                        ),
+                        DropdownMenuItem(
+                          value: PlayerChampionSortOption.games,
+                          child: Text('Veces elegido'),
+                        ),
+                      ],
+                      onChanged: (sortBy) {
+                        if (sortBy != null) {
+                          setState(() => _championSort = sortBy);
+                        }
+                      },
+                    ),
+                  ),
+                ),
+                IconButton(
+                  tooltip: _championSortAscending
+                      ? 'Orden ascendente'
+                      : 'Orden descendente',
+                  onPressed: () => setState(
+                    () => _championSortAscending = !_championSortAscending,
+                  ),
+                  icon: Icon(
+                    _championSortAscending
+                        ? Icons.arrow_upward
+                        : Icons.arrow_downward,
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 4),
+          ],
           if (selected.champions.isEmpty)
             const Card(
               child: Padding(
@@ -231,7 +302,7 @@ class _PlayerDetailPageState extends ConsumerState<PlayerDetailPage> {
               ),
             )
           else
-            for (final champion in selected.champions)
+            for (final champion in sortedChampions)
               _ChampionStatCard(champion: champion),
         ],
       ],
@@ -256,26 +327,54 @@ class _MetricCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     return Card(
+      margin: EdgeInsets.zero,
+      color: theme.colorScheme.surfaceContainerLow,
       child: Padding(
-        padding: const EdgeInsets.all(12),
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
         child: Row(
           children: [
-            Icon(icon, color: theme.colorScheme.primary, size: 22),
-            const SizedBox(width: 10),
+            Container(
+              width: 30,
+              height: 30,
+              decoration: BoxDecoration(
+                color: theme.colorScheme.primaryContainer,
+                borderRadius: BorderRadius.circular(9),
+              ),
+              child: Icon(
+                icon,
+                color: theme.colorScheme.onPrimaryContainer,
+                size: 17,
+              ),
+            ),
+            const SizedBox(width: 8),
             Expanded(
               child: Column(
                 mainAxisAlignment: MainAxisAlignment.center,
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(label, style: theme.textTheme.labelMedium),
+                  Text(
+                    label,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: theme.textTheme.labelSmall?.copyWith(
+                      color: theme.colorScheme.onSurfaceVariant,
+                    ),
+                  ),
                   Text(
                     value,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: theme.textTheme.titleMedium,
+                    style: theme.textTheme.titleSmall?.copyWith(
+                      fontWeight: FontWeight.w700,
+                    ),
                   ),
                   if (detail != null)
-                    Text(detail!, style: theme.textTheme.labelSmall),
+                    Text(
+                      detail!,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: theme.textTheme.labelSmall,
+                    ),
                 ],
               ),
             ),

@@ -29,6 +29,27 @@ class PlayerChampionStats {
   }
 }
 
+enum PlayerChampionSortOption { winRate, games }
+
+List<PlayerChampionStats> sortPlayerChampionStats(
+  List<PlayerChampionStats> champions, {
+  required PlayerChampionSortOption sortBy,
+  required bool ascending,
+}) {
+  final sorted = [...champions];
+  sorted.sort((a, b) {
+    final comparison = switch (sortBy) {
+      PlayerChampionSortOption.winRate => a.winRatePercent.compareTo(
+        b.winRatePercent,
+      ),
+      PlayerChampionSortOption.games => a.games.compareTo(b.games),
+    };
+    if (comparison != 0) return ascending ? comparison : -comparison;
+    return a.champion.compareTo(b.champion);
+  });
+  return sorted;
+}
+
 class PlayerSeasonStats {
   const PlayerSeasonStats({
     required this.competition,
