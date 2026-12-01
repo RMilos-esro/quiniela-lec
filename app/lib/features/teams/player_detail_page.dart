@@ -89,123 +89,311 @@ class _PlayerDetailPageState extends ConsumerState<PlayerDetailPage> {
           );
 
     return ListView(
-      padding: const EdgeInsets.all(16),
+      padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
       children: [
-        SizedBox(
-          height: 240,
-          child: AssetPic(
-            player.imageAsset,
-            fit: BoxFit.contain,
-            alignment: Alignment.center,
+        Card(
+          clipBehavior: Clip.antiAlias,
+          child: Padding(
+            padding: const EdgeInsets.all(12),
+            child: Row(
+              children: [
+                ClipRRect(
+                  borderRadius: BorderRadius.circular(12),
+                  child: SizedBox(
+                    width: 88,
+                    height: 104,
+                    child: AssetPic(
+                      player.imageAsset,
+                      fit: BoxFit.cover,
+                      alignment: Alignment.topCenter,
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 16),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(player.team.name, style: theme.textTheme.titleLarge),
+                      const SizedBox(height: 8),
+                      Chip(
+                        avatar: const Icon(Icons.sports_esports, size: 18),
+                        label: Text(player.role),
+                        visualDensity: VisualDensity.compact,
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
           ),
         ),
-        const SizedBox(height: 12),
-        Text(
-          '${player.team.name} · ${player.role}',
-          style: theme.textTheme.titleMedium,
-          textAlign: TextAlign.center,
-        ),
-        const SizedBox(height: 24),
+        const SizedBox(height: 20),
         if (seasons.isEmpty)
-          const Text(
-            'No hay estadísticas de 2026 para este jugador.',
-            textAlign: TextAlign.center,
+          Card(
+            child: Padding(
+              padding: const EdgeInsets.all(20),
+              child: Text(
+                'No hay estadísticas de 2026 para este jugador.',
+                textAlign: TextAlign.center,
+                style: theme.textTheme.bodyLarge,
+              ),
+            ),
           )
         else ...[
-          Text('Estadísticas 2026', style: theme.textTheme.titleLarge),
-          if (seasons.length > 1)
-            DropdownButton<String>(
-              value: selected!.competition,
-              isExpanded: true,
-              items: [
-                for (final season in seasons)
-                  DropdownMenuItem(
-                    value: season.competition,
-                    child: Text(season.competition),
-                  ),
-              ],
-              onChanged: (competition) =>
-                  setState(() => _selectedCompetition = competition),
+          Row(
+            children: [
+              Expanded(
+                child: Text(
+                  'Temporada 2026',
+                  style: theme.textTheme.titleLarge,
+                ),
+              ),
+              if (seasons.length > 1)
+                DropdownButton<String>(
+                  value: selected!.competition,
+                  items: [
+                    for (final season in seasons)
+                      DropdownMenuItem(
+                        value: season.competition,
+                        child: Text(season.competition),
+                      ),
+                  ],
+                  onChanged: (competition) =>
+                      setState(() => _selectedCompetition = competition),
+                ),
+            ],
+          ),
+          Text(
+            selected!.competition,
+            style: theme.textTheme.labelLarge?.copyWith(
+              color: theme.colorScheme.primary,
             ),
+          ),
           const SizedBox(height: 8),
           GridView.count(
             crossAxisCount: 2,
             shrinkWrap: true,
             physics: const NeverScrollableScrollPhysics(),
-            childAspectRatio: 2.2,
+            childAspectRatio: 1.75,
             mainAxisSpacing: 8,
             crossAxisSpacing: 8,
             children: [
-              _StatTile(label: 'Partidas', value: '${selected!.games}'),
-              _StatTile(
-                label: 'Victorias',
-                value:
-                    '${selected.wins} (${selected.winRatePercent.toStringAsFixed(1)}%)',
+              _MetricCard(
+                icon: Icons.sports_esports,
+                label: 'Partidas',
+                value: '${selected.games}',
               ),
-              _StatTile(
+              _MetricCard(
+                icon: Icons.emoji_events_outlined,
+                label: 'Victorias',
+                value: '${selected.wins}/${selected.games}',
+                detail: '${selected.winRatePercent.toStringAsFixed(1)}% WR',
+              ),
+              _MetricCard(
+                icon: Icons.query_stats,
                 label: 'KDA',
                 value: selected.kda?.toStringAsFixed(2) ?? '—',
               ),
-              _StatTile(
+              _MetricCard(
+                icon: Icons.bolt,
                 label: 'Daño/min',
                 value: selected.dpm?.toStringAsFixed(1) ?? '—',
               ),
-              _StatTile(
+              _MetricCard(
+                icon: Icons.visibility_outlined,
                 label: 'Visión/min',
                 value: selected.vspm?.toStringAsFixed(2) ?? '—',
               ),
             ],
           ),
           const SizedBox(height: 24),
-          Text('Campeones', style: theme.textTheme.titleLarge),
+          Row(
+            children: [
+              Expanded(
+                child: Text('Campeones', style: theme.textTheme.titleLarge),
+              ),
+              if (selected.champions.isNotEmpty)
+                Text(
+                  '${selected.champions.length}',
+                  style: theme.textTheme.labelLarge?.copyWith(
+                    color: theme.colorScheme.onSurfaceVariant,
+                  ),
+                ),
+            ],
+          ),
+          const SizedBox(height: 8),
           if (selected.champions.isEmpty)
-            const Padding(
-              padding: EdgeInsets.only(top: 12),
-              child: Text('No hay datos de campeones para esta competición.'),
+            const Card(
+              child: Padding(
+                padding: EdgeInsets.all(16),
+                child: Text('No hay datos de campeones para esta competición.'),
+              ),
             )
           else
             for (final champion in selected.champions)
-              ListTile(
-                contentPadding: EdgeInsets.zero,
-                title: Text(champion.champion),
-                subtitle: Text(
-                  '${champion.wins} victorias en ${champion.games} partidas',
-                ),
-                trailing: Text(
-                  '${champion.winRatePercent.toStringAsFixed(1)}%',
-                  style: theme.textTheme.titleSmall,
-                ),
-              ),
+              _ChampionStatCard(champion: champion),
         ],
       ],
     );
   }
 }
 
-class _StatTile extends StatelessWidget {
-  const _StatTile({required this.label, required this.value});
+class _MetricCard extends StatelessWidget {
+  const _MetricCard({
+    required this.icon,
+    required this.label,
+    required this.value,
+    this.detail,
+  });
 
+  final IconData icon;
   final String label;
   final String value;
+  final String? detail;
 
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
     return Card(
       child: Padding(
         padding: const EdgeInsets.all(12),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          mainAxisAlignment: MainAxisAlignment.center,
+        child: Row(
           children: [
-            Text(label, style: Theme.of(context).textTheme.labelMedium),
-            const SizedBox(height: 4),
-            Text(
-              value,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: Theme.of(context).textTheme.titleMedium,
+            Icon(icon, color: theme.colorScheme.primary, size: 22),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(label, style: theme.textTheme.labelMedium),
+                  Text(
+                    value,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: theme.textTheme.titleMedium,
+                  ),
+                  if (detail != null)
+                    Text(detail!, style: theme.textTheme.labelSmall),
+                ],
+              ),
             ),
           ],
+        ),
+      ),
+    );
+  }
+}
+
+class _ChampionStatCard extends StatelessWidget {
+  const _ChampionStatCard({required this.champion});
+
+  final PlayerChampionStats champion;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final winRate = champion.games == 0 ? 0.0 : champion.wins / champion.games;
+    return Card(
+      margin: const EdgeInsets.only(bottom: 8),
+      child: Padding(
+        padding: const EdgeInsets.all(12),
+        child: Row(
+          children: [
+            _ChampionIcon(champion: champion.champion),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    champion.champion,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: theme.textTheme.titleMedium?.copyWith(
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                  const SizedBox(height: 4),
+                  Text(
+                    '${champion.wins} V · ${champion.games - champion.wins} D'
+                    ' · ${champion.games} partidas'
+                    '${champion.kda == null ? '' : ' · KDA ${champion.kda!.toStringAsFixed(2)}'}',
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: theme.textTheme.bodySmall?.copyWith(
+                      color: theme.colorScheme.onSurfaceVariant,
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                  ClipRRect(
+                    borderRadius: BorderRadius.circular(4),
+                    child: LinearProgressIndicator(
+                      value: winRate,
+                      minHeight: 5,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(width: 12),
+            SizedBox(
+              width: 52,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.end,
+                children: [
+                  Text(
+                    '${champion.winRatePercent.toStringAsFixed(0)}%',
+                    style: theme.textTheme.titleLarge?.copyWith(
+                      color: theme.colorScheme.primary,
+                      fontWeight: FontWeight.bold,
+                    ),
+                  ),
+                  Text('victorias', style: theme.textTheme.labelSmall),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _ChampionIcon extends StatelessWidget {
+  const _ChampionIcon({required this.champion});
+
+  final String champion;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final iconName = switch (champion
+        .trim()
+        .toLowerCase()
+        .replaceAll('.', '')
+        .replaceAll(RegExp(r'\s+'), '_')) {
+      'leblanc' => 'le_blanc',
+      'zaahen' => 'zaheen',
+      final name => name,
+    };
+
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(10),
+      child: Image.asset(
+        'assets/icon_champions/$iconName.png',
+        width: 56,
+        height: 56,
+        fit: BoxFit.cover,
+        errorBuilder: (context, error, stackTrace) => Container(
+          width: 56,
+          height: 56,
+          color: theme.colorScheme.surfaceContainerHighest,
+          child: Icon(
+            Icons.shield_outlined,
+            color: theme.colorScheme.onSurfaceVariant,
+          ),
         ),
       ),
     );

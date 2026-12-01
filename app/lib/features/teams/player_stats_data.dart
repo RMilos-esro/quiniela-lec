@@ -9,13 +9,24 @@ class PlayerChampionStats {
     required this.champion,
     required this.games,
     required this.wins,
+    this.kills,
+    this.deaths,
+    this.assists,
   });
 
   final String champion;
   final int games;
   final int wins;
+  final int? kills;
+  final int? deaths;
+  final int? assists;
 
   double get winRatePercent => games == 0 ? 0 : wins * 100 / games;
+
+  double? get kda {
+    if (kills == null || deaths == null || assists == null) return null;
+    return (kills! + assists!) / (deaths! == 0 ? 1 : deaths!);
+  }
 }
 
 class PlayerSeasonStats {
@@ -66,7 +77,9 @@ final playerStatsProvider = FutureProvider<Map<String, List<PlayerSeasonStats>>>
   for (var start = 0; ; start += 500) {
     final page = await client
         .from('player_champion_stats')
-        .select('player_id, competition, champion, games, wins')
+        .select(
+          'player_id, competition, champion, games, wins, kills, deaths, assists',
+        )
         .eq('season', playerStatsSeason)
         .order('player_id')
         .order('competition')
@@ -89,6 +102,9 @@ final playerStatsProvider = FutureProvider<Map<String, List<PlayerSeasonStats>>>
             champion: row['champion'] as String,
             games: (row['games'] as num).toInt(),
             wins: (row['wins'] as num).toInt(),
+            kills: _toInt(row['kills']),
+            deaths: _toInt(row['deaths']),
+            assists: _toInt(row['assists']),
           ),
         );
   }

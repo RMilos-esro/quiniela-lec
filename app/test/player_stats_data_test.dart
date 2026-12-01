@@ -26,6 +26,19 @@ void main() {
     expect(stats.winRatePercent, closeTo(400 / 7, 0.001));
   });
 
+  test('calculates KDA for a champion from its totals', () {
+    const stats = PlayerChampionStats(
+      champion: 'Ahri',
+      games: 7,
+      wins: 4,
+      kills: 18,
+      deaths: 6,
+      assists: 24,
+    );
+
+    expect(stats.kda, 7);
+  });
+
   test('handles a season with no deaths without dividing by zero', () {
     const stats = PlayerSeasonStats(
       competition: 'LEC',
