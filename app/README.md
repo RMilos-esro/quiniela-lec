@@ -20,4 +20,7 @@ samples, guidance on mobile development, and a full API reference.
 Configure the Pages project with `app` as its root directory, run
 `bash ./cloudflare-build.sh` as the build command, and set `build/web` as the
 output directory. The script installs the pinned Flutter SDK before building
-the static web app.
+the static web app. Add `SUPABASE_URL` and `SUPABASE_PUBLISHABLE_KEY` as build
+variables for both Production and Preview (or use `SUPABASE_ANON_KEY` for the
+key). These are public client values; never use the Supabase `service_role`
+key in the web build.

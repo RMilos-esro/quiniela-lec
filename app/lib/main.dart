@@ -9,8 +9,54 @@ import 'core/theme/app_theme.dart';
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   usePathUrlStrategy(); // URLs sin '#' en web
-  await initializeSupabaseFromEnvironment();
+  try {
+    await initializeSupabaseFromEnvironment();
+  } on StateError catch (error) {
+    debugPrint('Supabase startup configuration error: $error');
+    runApp(const _StartupConfigurationErrorApp());
+    return;
+  }
   runApp(const ProviderScope(child: QuinielaApp()));
+}
+
+class _StartupConfigurationErrorApp extends StatelessWidget {
+  const _StartupConfigurationErrorApp();
+
+  @override
+  Widget build(BuildContext context) => MaterialApp(
+    title: 'Quiniela LEC',
+    theme: AppTheme.darkTheme,
+    home: Scaffold(
+      body: Center(
+        child: Padding(
+          padding: const EdgeInsets.all(24),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(
+                Icons.cloud_off_outlined,
+                size: 48,
+                color: Theme.of(context).colorScheme.error,
+              ),
+              const SizedBox(height: 16),
+              Text(
+                'Falta configurar la conexión con Supabase.',
+                textAlign: TextAlign.center,
+                style: Theme.of(context).textTheme.titleLarge,
+              ),
+              const SizedBox(height: 8),
+              const Text(
+                'En Cloudflare Pages define SUPABASE_URL y '
+                'SUPABASE_PUBLISHABLE_KEY (o SUPABASE_ANON_KEY) en las '
+                'variables de build y vuelve a desplegar.',
+                textAlign: TextAlign.center,
+              ),
+            ],
+          ),
+        ),
+      ),
+    ),
+  );
 }
 
 class QuinielaApp extends ConsumerWidget {

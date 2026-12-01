@@ -13,4 +13,10 @@ export PATH="${flutter_root}/bin:${PATH}"
 
 flutter config --no-analytics
 flutter pub get
-flutter build web --release
+
+supabase_url="${SUPABASE_URL:-}"
+supabase_key="${SUPABASE_PUBLISHABLE_KEY:-${SUPABASE_ANON_KEY:-}}"
+
+flutter build web --release \
+  "--dart-define=SUPABASE_URL=${supabase_url}" \
+  "--dart-define=SUPABASE_PUBLISHABLE_KEY=${supabase_key}"
