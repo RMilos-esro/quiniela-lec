@@ -16,6 +16,7 @@ import '../../features/preseason/preseason_page.dart';
 import '../../features/ranking/ranking_page.dart';
 import '../../features/schedule/home_page.dart';
 import '../../features/schedule/schedule_page.dart';
+import '../../features/teams/player_detail_page.dart';
 import '../../features/teams/team_detail_page.dart';
 import '../../features/teams/teams_page.dart';
 import '../shell/app_shell.dart';
@@ -121,6 +122,15 @@ final routerProvider = Provider<GoRouter>((ref) {
                     path: ':teamId',
                     builder: (context, state) =>
                         TeamDetailPage(teamId: state.pathParameters['teamId']!),
+                    routes: [
+                      GoRoute(
+                        path: 'jugadores/:playerId',
+                        builder: (context, state) => PlayerDetailPage(
+                          teamId: state.pathParameters['teamId']!,
+                          playerId: state.pathParameters['playerId']!,
+                        ),
+                      ),
+                    ],
                   ),
                 ],
               ),

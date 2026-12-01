@@ -4,6 +4,9 @@ begin;
 update public.players
 set nickname = 'Rooster',
     image_asset = 'equipos/G2/top_rooster.png'
-where image_asset = 'equipos/G2/top_soboro.png';
+where lower(image_asset) in (
+  'equipos/g2/top_soboro.png',
+  'equipos/g2/top_rooster.png'
+);
 
 commit;
