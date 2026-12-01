@@ -42,7 +42,9 @@ class _StartupConfigurationErrorApp extends StatelessWidget {
               Text(
                 'Falta configurar la conexión con Supabase.',
                 textAlign: TextAlign.center,
-                style: Theme.of(context).textTheme.titleLarge,
+                style: Theme.of(context).textTheme.titleLarge?.copyWith(
+                  color: Theme.of(context).colorScheme.onSurface,
+                ),
               ),
               const SizedBox(height: 8),
               const Text(
