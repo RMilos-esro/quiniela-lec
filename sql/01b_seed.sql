@@ -59,11 +59,11 @@ select (select id from splits where name = 'LEC Winter 2027'),
        (select id from teams where logo_asset = 'equipos/G2/logo.png'),
        (select id from players where image_asset = 'equipos/G2/supp_mikyx.png'),
        'SUPPORT', true;
-insert into players (nickname, image_asset) values ('Soboro', 'equipos/G2/top_soboro.png');
+insert into players (nickname, image_asset) values ('Rooster', 'equipos/G2/top_rooster.png');
 insert into rosters (split_id, team_id, player_id, role, is_starter)
 select (select id from splits where name = 'LEC Winter 2027'),
        (select id from teams where logo_asset = 'equipos/G2/logo.png'),
-       (select id from players where image_asset = 'equipos/G2/top_soboro.png'),
+       (select id from players where image_asset = 'equipos/G2/top_rooster.png'),
        'TOP', true;
 
 -- GiantX

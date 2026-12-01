@@ -1,0 +1,128 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../../core/supabase/supabase_client.dart';
+
+const playerStatsSeason = 2026;
+
+class PlayerChampionStats {
+  const PlayerChampionStats({
+    required this.champion,
+    required this.games,
+    required this.wins,
+  });
+
+  final String champion;
+  final int games;
+  final int wins;
+
+  double get winRatePercent => games == 0 ? 0 : wins * 100 / games;
+}
+
+class PlayerSeasonStats {
+  const PlayerSeasonStats({
+    required this.competition,
+    required this.games,
+    required this.wins,
+    required this.kills,
+    required this.deaths,
+    required this.assists,
+    required this.dpm,
+    required this.vspm,
+    required this.champions,
+  });
+
+  final String competition;
+  final int games;
+  final int wins;
+  final int? kills;
+  final int? deaths;
+  final int? assists;
+  final double? dpm;
+  final double? vspm;
+  final List<PlayerChampionStats> champions;
+
+  double get winRatePercent => games == 0 ? 0 : wins * 100 / games;
+
+  double? get kda {
+    if (kills == null || deaths == null || assists == null) return null;
+    return (kills! + assists!) / (deaths! == 0 ? 1 : deaths!);
+  }
+}
+
+int? _toInt(dynamic value) => value is num ? value.toInt() : null;
+double? _toDouble(dynamic value) => value is num ? value.toDouble() : null;
+
+final playerStatsProvider = FutureProvider<Map<String, List<PlayerSeasonStats>>>((
+  ref,
+) async {
+  final client = ref.watch(supabaseClientProvider);
+  final seasonRows = await client
+      .from('player_season_stats')
+      .select(
+        'player_id, competition, games, wins, kills, deaths, assists, dpm, vspm',
+      )
+      .eq('season', playerStatsSeason);
+  final championRows = <Map<String, dynamic>>[];
+  for (var start = 0; ; start += 500) {
+    final page = await client
+        .from('player_champion_stats')
+        .select('player_id, competition, champion, games, wins')
+        .eq('season', playerStatsSeason)
+        .order('player_id')
+        .order('competition')
+        .order('games', ascending: false)
+        .order('champion')
+        .range(start, start + 499);
+    championRows.addAll(page);
+    if (page.length < 500) break;
+  }
+
+  final championsByPlayer = <String, Map<String, List<PlayerChampionStats>>>{};
+  for (final row in championRows) {
+    final playerId = row['player_id'] as String;
+    final competition = row['competition'] as String;
+    championsByPlayer
+        .putIfAbsent(playerId, () => {})
+        .putIfAbsent(competition, () => [])
+        .add(
+          PlayerChampionStats(
+            champion: row['champion'] as String,
+            games: (row['games'] as num).toInt(),
+            wins: (row['wins'] as num).toInt(),
+          ),
+        );
+  }
+
+  final statsByPlayer = <String, List<PlayerSeasonStats>>{};
+  for (final row in seasonRows) {
+    final playerId = row['player_id'] as String;
+    final competition = row['competition'] as String;
+    statsByPlayer
+        .putIfAbsent(playerId, () => [])
+        .add(
+          PlayerSeasonStats(
+            competition: competition,
+            games: (row['games'] as num).toInt(),
+            wins: (row['wins'] as num).toInt(),
+            kills: _toInt(row['kills']),
+            deaths: _toInt(row['deaths']),
+            assists: _toInt(row['assists']),
+            dpm: _toDouble(row['dpm']),
+            vspm: _toDouble(row['vspm']),
+            champions:
+                championsByPlayer[playerId]?[competition] ??
+                const <PlayerChampionStats>[],
+          ),
+        );
+  }
+
+  for (final stats in statsByPlayer.values) {
+    stats.sort((a, b) {
+      if (a.competition == 'LEC' && b.competition != 'LEC') return -1;
+      if (b.competition == 'LEC' && a.competition != 'LEC') return 1;
+      final byGames = b.games.compareTo(a.games);
+      return byGames != 0 ? byGames : a.competition.compareTo(b.competition);
+    });
+  }
+  return statsByPlayer;
+});

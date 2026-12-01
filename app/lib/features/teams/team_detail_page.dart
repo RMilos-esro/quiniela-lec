@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../core/widgets/asset_image.dart';
 import '../../core/widgets/error_retry.dart';
 import '../../core/widgets/profile_action.dart';
+import 'player_stats_data.dart';
 import 'teams_data.dart';
 
 const _playersGrid = SliverGridDelegateWithMaxCrossAxisExtent(
@@ -21,6 +22,7 @@ class TeamDetailPage extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final rosters = ref.watch(rostersProvider);
+    final stats = ref.watch(playerStatsProvider);
 
     return rosters.when(
       loading: () => Scaffold(
@@ -55,9 +57,35 @@ class TeamDetailPage extends ConsumerWidget {
           body: CustomScrollView(
             slivers: [
               SliverToBoxAdapter(child: _TeamHeader(team: team)),
-              ..._playerSection(context, 'Titulares', starters),
+              if (stats.hasError)
+                SliverToBoxAdapter(
+                  child: ErrorRetry(
+                    message:
+                        'No se pudieron cargar las estadísticas de 2026. '
+                        'Comprueba que ejecutaste sql/10.stats.sql y '
+                        'sql/11_stats_data.sql en Supabase.',
+                    onRetry: () => ref.invalidate(playerStatsProvider),
+                  ),
+                ),
+              ..._playerSection(
+                context,
+                'Titulares',
+                starters,
+                stats:
+                    stats.asData?.value ??
+                    const <String, List<PlayerSeasonStats>>{},
+                statsLoading: stats.isLoading,
+              ),
               if (subs.isNotEmpty)
-                ..._playerSection(context, 'Suplentes', subs),
+                ..._playerSection(
+                  context,
+                  'Suplentes',
+                  subs,
+                  stats:
+                      stats.asData?.value ??
+                      const <String, List<PlayerSeasonStats>>{},
+                  statsLoading: stats.isLoading,
+                ),
               const SliverToBoxAdapter(child: SizedBox(height: 24)),
             ],
           ),
@@ -70,8 +98,10 @@ class TeamDetailPage extends ConsumerWidget {
 List<Widget> _playerSection(
   BuildContext context,
   String title,
-  List<RosterEntry> players,
-) {
+  List<RosterEntry> players, {
+  required Map<String, List<PlayerSeasonStats>> stats,
+  required bool statsLoading,
+}) {
   return [
     SliverPadding(
       padding: const EdgeInsets.fromLTRB(16, 24, 16, 8),
@@ -84,7 +114,11 @@ List<Widget> _playerSection(
       sliver: SliverGrid.builder(
         gridDelegate: _playersGrid,
         itemCount: players.length,
-        itemBuilder: (context, i) => _PlayerCard(entry: players[i]),
+        itemBuilder: (context, i) => _PlayerCard(
+          entry: players[i],
+          stats: stats[players[i].playerId] ?? const <PlayerSeasonStats>[],
+          statsLoading: statsLoading,
+        ),
       ),
     ),
   ];
@@ -125,9 +159,15 @@ class _TeamHeader extends StatelessWidget {
 }
 
 class _PlayerCard extends StatelessWidget {
-  const _PlayerCard({required this.entry});
+  const _PlayerCard({
+    required this.entry,
+    required this.stats,
+    required this.statsLoading,
+  });
 
   final RosterEntry entry;
+  final List<PlayerSeasonStats> stats;
+  final bool statsLoading;
 
   @override
   Widget build(BuildContext context) {
@@ -165,10 +205,9 @@ class _PlayerCard extends StatelessWidget {
                   ),
                 ),
                 const SizedBox(height: 8),
-                Text(
-                  'Stats tras las primeras jornadas',
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
+                _PlayerStatsSummary(
+                  stats: stats,
+                  loading: statsLoading,
                   style: theme.textTheme.bodySmall?.copyWith(
                     color: theme.colorScheme.onSurfaceVariant,
                   ),
@@ -177,6 +216,152 @@ class _PlayerCard extends StatelessWidget {
             ),
           ),
         ],
+      ),
+    );
+  }
+}
+
+class _PlayerStatsSummary extends StatefulWidget {
+  const _PlayerStatsSummary({
+    required this.stats,
+    required this.loading,
+    required this.style,
+  });
+
+  final List<PlayerSeasonStats> stats;
+  final bool loading;
+  final TextStyle? style;
+
+  @override
+  State<_PlayerStatsSummary> createState() => _PlayerStatsSummaryState();
+}
+
+class _PlayerStatsSummaryState extends State<_PlayerStatsSummary> {
+  @override
+  Widget build(BuildContext context) {
+    if (widget.loading) {
+      return const Center(
+        child: SizedBox.square(
+          dimension: 18,
+          child: CircularProgressIndicator(strokeWidth: 2),
+        ),
+      );
+    }
+    if (widget.stats.isEmpty) {
+      return Text('Sin datos de 2026', style: widget.style);
+    }
+
+    final player = widget.stats.firstWhere(
+      (stat) => stat.competition == _selectedCompetition,
+      orElse: () => widget.stats.first,
+    );
+    final topChampions = player.champions.take(2);
+    String value(double? number, {int decimals = 1}) =>
+        number?.toStringAsFixed(decimals) ?? '—';
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        if (widget.stats.length > 1)
+          DropdownButton<String>(
+            value: player.competition,
+            isExpanded: true,
+            style: widget.style,
+            items: [
+              for (final stat in widget.stats)
+                DropdownMenuItem(
+                  value: stat.competition,
+                  child: Text(
+                    stat.competition,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                ),
+            ],
+            onChanged: (competition) =>
+                setState(() => _selectedCompetition = competition),
+          ),
+        Text(
+          '${player.competition} 2026 · ${player.games} partidas',
+          style: widget.style,
+        ),
+        const SizedBox(height: 2),
+        Text(
+          'KDA ${value(player.kda, decimals: 2)} · '
+          'Daño/min ${value(player.dpm)}',
+          style: widget.style,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+        ),
+        Text(
+          'Visión ${value(player.vspm, decimals: 2)} · '
+          '${player.winRatePercent.toStringAsFixed(0)}% victorias',
+          style: widget.style,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+        ),
+        for (final champion in topChampions)
+          Text(
+            '${champion.champion}: '
+            '${champion.winRatePercent.toStringAsFixed(0)}% '
+            '(${champion.wins}/${champion.games})',
+            style: widget.style,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+          ),
+        if (player.champions.isNotEmpty)
+          TextButton(
+            style: TextButton.styleFrom(
+              padding: EdgeInsets.zero,
+              minimumSize: Size.zero,
+              tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+            ),
+            onPressed: () => _showChampions(context, player),
+            child: Text('Ver campeones (${player.champions.length})'),
+          ),
+      ],
+    );
+  }
+
+  String? _selectedCompetition;
+
+  void _showChampions(BuildContext context, PlayerSeasonStats player) {
+    showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      showDragHandle: true,
+      builder: (context) => SafeArea(
+        child: SizedBox(
+          height: MediaQuery.sizeOf(context).height * 0.8,
+          child: Column(
+            children: [
+              Padding(
+                padding: const EdgeInsets.all(16),
+                child: Text(
+                  'Campeones · ${player.competition} 2026',
+                  style: Theme.of(context).textTheme.titleLarge,
+                ),
+              ),
+              Expanded(
+                child: ListView.builder(
+                  itemCount: player.champions.length,
+                  itemBuilder: (context, index) {
+                    final champion = player.champions[index];
+                    return ListTile(
+                      title: Text(champion.champion),
+                      subtitle: Text(
+                        '${champion.wins} victorias en ${champion.games} partidas',
+                      ),
+                      trailing: Text(
+                        '${champion.winRatePercent.toStringAsFixed(1)}%',
+                      ),
+                    );
+                  },
+                ),
+              ),
+            ],
+          ),
+        ),
       ),
     );
   }

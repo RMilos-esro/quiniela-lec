@@ -40,6 +40,7 @@ class Team {
 class RosterEntry {
   const RosterEntry({
     required this.team,
+    required this.playerId,
     required this.nickname,
     required this.imageAsset,
     required this.role,
@@ -47,6 +48,7 @@ class RosterEntry {
   });
 
   final Team team;
+  final String playerId;
   final String nickname;
   final String? imageAsset;
   final String role;
@@ -77,7 +79,7 @@ final rostersProvider = FutureProvider<List<RosterEntry>>((ref) async {
   final rows = await client
       .from('rosters')
       .select(
-        'role, is_starter, players(nickname, image_asset), '
+        'role, is_starter, players(id, nickname, image_asset), '
         'teams(id, name, short_name, logo_asset)',
       )
       .eq('split_id', split.id);
@@ -87,6 +89,7 @@ final rostersProvider = FutureProvider<List<RosterEntry>>((ref) async {
       RosterEntry(
         role: r['role'] as String,
         isStarter: r['is_starter'] as bool,
+        playerId: (r['players'] as Map<String, dynamic>)['id'] as String,
         nickname: (r['players'] as Map<String, dynamic>)['nickname'] as String,
         imageAsset:
             (r['players'] as Map<String, dynamic>)['image_asset'] as String?,

@@ -4,8 +4,11 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../core/supabase/supabase_client.dart';
 import '../../core/utils/date_format.dart';
+import '../../core/widgets/asset_image.dart';
 import '../../core/widgets/error_retry.dart';
 import '../auth/auth_providers.dart';
+import '../leagues/leagues_data.dart';
+import '../predictions/predictions_data.dart';
 import '../schedule/schedule_data.dart';
 import '../schedule/series_tile.dart';
 import '../teams/teams_data.dart';
@@ -55,6 +58,24 @@ class _AdminBody extends ConsumerWidget {
         return ListView(
           padding: const EdgeInsets.all(16),
           children: [
+            Card(
+              child: Padding(
+                padding: const EdgeInsets.all(16),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'Al terminar el split, selecciona al campeón y los '
+                      'seis equipos clasificados a playoffs.',
+                      style: Theme.of(context).textTheme.bodyMedium,
+                    ),
+                    const SizedBox(height: 12),
+                    const _ScorePreseasonButton(),
+                  ],
+                ),
+              ),
+            ),
+            const SizedBox(height: 16),
             Text('Pendientes (${pending.length})', style: titleStyle),
             const SizedBox(height: 8),
             for (final s in pending)
@@ -204,6 +225,205 @@ class _AdminBody extends ConsumerWidget {
         const SnackBar(content: Text('No se pudo completar la acción.')),
       );
     }
+  }
+}
+
+class _ScorePreseasonButton extends ConsumerStatefulWidget {
+  const _ScorePreseasonButton();
+
+  @override
+  ConsumerState<_ScorePreseasonButton> createState() =>
+      _ScorePreseasonButtonState();
+}
+
+class _ScorePreseasonButtonState extends ConsumerState<_ScorePreseasonButton> {
+  bool _busy = false;
+
+  Future<void> _score() async {
+    setState(() => _busy = true);
+    final messenger = ScaffoldMessenger.of(context);
+    try {
+      final split = await ref.read(currentSplitProvider.future);
+      final roster = await ref.read(rostersProvider.future);
+      final teamsById = {for (final entry in roster) entry.team.id: entry.team};
+      final teams = teamsById.values.toList()
+        ..sort((a, b) => a.name.compareTo(b.name));
+
+      if (!mounted) return;
+      final selection = await showDialog<_PreseasonScoreSelection>(
+        context: context,
+        builder: (context) => _PreseasonScoreDialog(teams: teams),
+      );
+      if (!mounted || selection == null) return;
+
+      final confirmed = await showDialog<bool>(
+        context: context,
+        builder: (context) => AlertDialog(
+          title: const Text('¿Puntuar la pretemporada?'),
+          content: Text(
+            'Split: ${split.name}\n'
+            'Campeón: ${teamsById[selection.championId]?.name ?? '—'}\n'
+            'Playoffs: ${selection.playoffIds.map((id) => teamsById[id]?.name ?? id).join(', ')}\n\n'
+            'Se recalcularán los puntos de pretemporada de todos los usuarios.',
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(context, false),
+              child: const Text('Cancelar'),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.pop(context, true),
+              child: const Text('Puntuar'),
+            ),
+          ],
+        ),
+      );
+      if (!mounted || confirmed != true) return;
+
+      await ref
+          .read(supabaseClientProvider)
+          .rpc(
+            'admin_score_preseason',
+            params: {
+              'p_split': split.id,
+              'p_champion': selection.championId,
+              'p_playoffs': selection.playoffIds,
+            },
+          );
+      ref.invalidate(myPointsProvider);
+      ref.invalidate(globalLeaderboardProvider);
+      ref.invalidate(leagueLeaderboardProvider);
+      messenger.showSnackBar(
+        const SnackBar(content: Text('Pretemporada puntuada.')),
+      );
+    } on PostgrestException catch (error) {
+      messenger.showSnackBar(
+        SnackBar(content: Text('No se pudo puntuar: ${error.message}')),
+      );
+    } on Exception catch (error) {
+      messenger.showSnackBar(
+        SnackBar(content: Text('No se pudo puntuar: $error')),
+      );
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) => FilledButton.icon(
+    onPressed: _busy ? null : _score,
+    icon: _busy
+        ? const SizedBox.square(
+            dimension: 18,
+            child: CircularProgressIndicator(strokeWidth: 2),
+          )
+        : const Icon(Icons.calculate_outlined),
+    label: Text(_busy ? 'Puntuando...' : 'Puntuar pretemporada'),
+  );
+}
+
+class _PreseasonScoreSelection {
+  const _PreseasonScoreSelection(this.championId, this.playoffIds);
+
+  final String championId;
+  final List<String> playoffIds;
+}
+
+class _PreseasonScoreDialog extends StatefulWidget {
+  const _PreseasonScoreDialog({required this.teams});
+
+  final List<Team> teams;
+
+  @override
+  State<_PreseasonScoreDialog> createState() => _PreseasonScoreDialogState();
+}
+
+class _PreseasonScoreDialogState extends State<_PreseasonScoreDialog> {
+  final Set<String> _playoffs = {};
+  String? _championId;
+
+  void _toggle(String teamId, bool selected) {
+    setState(() {
+      if (selected) {
+        _playoffs.add(teamId);
+      } else {
+        _playoffs.remove(teamId);
+        if (_championId == teamId) _championId = null;
+      }
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final validSelection =
+        _playoffs.length == 6 &&
+        _championId != null &&
+        _playoffs.contains(_championId);
+
+    return AlertDialog(
+      title: const Text('Resultado real de playoffs'),
+      content: SizedBox(
+        width: 440,
+        child: SingleChildScrollView(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text('Equipos clasificados (${_playoffs.length}/6)'),
+              for (final team in widget.teams)
+                CheckboxListTile(
+                  contentPadding: EdgeInsets.zero,
+                  secondary: SizedBox(
+                    width: 32,
+                    height: 32,
+                    child: AssetPic(team.logoAsset),
+                  ),
+                  title: Text(team.name),
+                  value: _playoffs.contains(team.id),
+                  onChanged: _playoffs.contains(team.id) || _playoffs.length < 6
+                      ? (selected) => _toggle(team.id, selected ?? false)
+                      : null,
+                ),
+              const SizedBox(height: 8),
+              Text(
+                'Campeón (${_championId == null ? 'sin elegir' : 'elegido'})',
+              ),
+              RadioGroup<String>(
+                groupValue: _championId,
+                onChanged: (id) => setState(() => _championId = id),
+                child: Column(
+                  children: [
+                    for (final team in widget.teams.where(
+                      (team) => _playoffs.contains(team.id),
+                    ))
+                      RadioListTile<String>(
+                        contentPadding: EdgeInsets.zero,
+                        title: Text(team.name),
+                        value: team.id,
+                      ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(context),
+          child: const Text('Cancelar'),
+        ),
+        FilledButton(
+          onPressed: validSelection
+              ? () => Navigator.pop(
+                  context,
+                  _PreseasonScoreSelection(_championId!, _playoffs.toList()),
+                )
+              : null,
+          child: const Text('Continuar'),
+        ),
+      ],
+    );
   }
 }
 
