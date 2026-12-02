@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 
 import '../../core/utils/date_format.dart';
 import '../../core/widgets/error_retry.dart';
+import '../../core/widgets/keep_alive.dart';
 import '../../core/widgets/profile_action.dart';
 import '../preseason/preseason_data.dart';
 import '../schedule/schedule_data.dart';
@@ -32,7 +33,9 @@ class QuinielaPage extends StatelessWidget {
         ),
         body: const TabBarView(
           children: [
-            PredictionList(header: [_PointsCard(), _PreseasonCard()]),
+            KeepAliveTab(
+              child: PredictionList(header: [_PointsCard(), _PreseasonCard()]),
+            ),
             _HistoryTab(),
           ],
         ),
@@ -111,7 +114,10 @@ class _HistoryTab extends ConsumerWidget {
     if (series.hasError || preds.hasError) {
       return ErrorRetry(
         message: 'No se pudo cargar tu historial.',
-        onRetry: () => refreshPredictionData(ref),
+        onRetry: () {
+          retryFromSplit(ref);
+          refreshPredictionData(ref);
+        },
       );
     }
     if (!series.hasValue || !preds.hasValue) {
@@ -154,7 +160,7 @@ class _HistoryTab extends ConsumerWidget {
                     series: s,
                     teams: teams,
                     prediction: preds.requireValue[s.id],
-                    points: bySeries[s.id] ?? 0,
+                    points: points.hasValue ? (bySeries[s.id] ?? 0) : null,
                   ),
               ],
             ),
@@ -173,7 +179,7 @@ class _HistoryTile extends StatelessWidget {
   final Series series;
   final Map<String, Team> teams;
   final Prediction? prediction;
-  final int points;
+  final int? points;
 
   @override
   Widget build(BuildContext context) {
@@ -181,7 +187,8 @@ class _HistoryTile extends StatelessWidget {
     final a = teams[series.teamAId]?.shortName ?? '?';
     final b = teams[series.teamBId]?.shortName ?? '?';
     final p = prediction;
-    final hit = points > 0;
+    final pending = p != null && points == null; // puntos aun sin cargar
+    final hit = (points ?? 0) > 0;
 
     final pick = p == null
         ? 'Sin predicción'
@@ -193,6 +200,8 @@ class _HistoryTile extends StatelessWidget {
         leading: Icon(
           p == null
               ? Icons.remove_circle_outline
+              : pending
+              ? Icons.hourglass_empty
               : hit
               ? Icons.check_circle
               : Icons.cancel_outlined,
@@ -200,7 +209,7 @@ class _HistoryTile extends StatelessWidget {
         ),
         title: Text('$a ${series.scoreA}-${series.scoreB} $b'),
         subtitle: Text(pick),
-        trailing: p == null
+        trailing: p == null || pending
             ? null
             : Chip(
                 label: Text(hit ? '+$points' : '0'),

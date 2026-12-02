@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import '../../core/supabase/db_errors.dart';
 import '../../core/supabase/supabase_client.dart';
 import '../../core/widgets/legal_notice.dart';
 import '../leagues/leagues_data.dart';
@@ -40,14 +41,16 @@ class _ProfilePageState extends ConsumerState<ProfilePage> {
     if (name == null || name == current || !mounted) return;
 
     final messenger = ScaffoldMessenger.of(context);
+    final container = ProviderScope.containerOf(context, listen: false);
     try {
       await supabase
           .from('profiles')
           .update({'username': name})
           .eq('id', supabase.auth.currentUser!.id);
-      ref.invalidate(globalLeaderboardProvider);
-      ref.invalidate(leagueLeaderboardProvider);
-      ref.invalidate(leaguePicksProvider);
+      container.invalidate(globalLeaderboardProvider);
+      container.invalidate(myGlobalRankProvider);
+      container.invalidate(leagueLeaderboardProvider);
+      container.invalidate(leaguePicksProvider);
       if (mounted) setState(() => _username = _loadUsername());
       messenger.showSnackBar(
         const SnackBar(content: Text('Nombre actualizado.')),
@@ -56,13 +59,53 @@ class _ProfilePageState extends ConsumerState<ProfilePage> {
       messenger.showSnackBar(
         SnackBar(
           content: Text(
-            e.code == '23505'
+            e.code == DbError.uniqueViolation
                 ? 'Ese nombre ya está en uso.'
                 : 'No se pudo cambiar el nombre: ${e.message}',
           ),
         ),
       );
     }
+  }
+
+  /// Borra los datos del usuario y su cuenta (funcion delete_my_account en SQL).
+  Future<void> _deleteAccount() async {
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('¿Eliminar tu cuenta?'),
+        content: const Text(
+          'Se borrarán tu perfil, tus predicciones y tus puntos. No se puede '
+          'deshacer. Las ligas que hayas creado pasarán al miembro más antiguo '
+          '(o se eliminarán si estás solo).',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: const Text('Cancelar'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(ctx, true),
+            child: const Text('Eliminar'),
+          ),
+        ],
+      ),
+    );
+    if (ok != true || !mounted) return;
+
+    final messenger = ScaffoldMessenger.of(context);
+    try {
+      await supabase.rpc('delete_my_account');
+    } on PostgrestException catch (e) {
+      messenger.showSnackBar(
+        SnackBar(content: Text('No se pudo eliminar la cuenta: ${e.message}')),
+      );
+      return;
+    }
+    // La cuenta ya no existe en el servidor: cierre de sesion solo local.
+    try {
+      await supabase.auth.signOut(scope: SignOutScope.local);
+    } catch (_) {}
   }
 
   /// Solo en modo debug: copia el token de sesion para las pruebas de seguridad.
@@ -147,6 +190,14 @@ class _ProfilePageState extends ConsumerState<ProfilePage> {
                     icon: const Icon(Icons.logout),
                     label: const Text('Cerrar sesión'),
                   ),
+                  if (!isAdmin) ...[
+                    const SizedBox(height: 8),
+                    TextButton.icon(
+                      onPressed: _deleteAccount,
+                      icon: const Icon(Icons.delete_forever_outlined),
+                      label: const Text('Eliminar mi cuenta'),
+                    ),
+                  ],
                   if (kDebugMode) ...[
                     const SizedBox(height: 12),
                     TextButton.icon(

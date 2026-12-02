@@ -33,7 +33,10 @@ class PredictionList extends ConsumerWidget {
     if (series.hasError || preds.hasError || rules.hasError) {
       return ErrorRetry(
         message: 'No se pudo cargar la quiniela.',
-        onRetry: () => refreshPredictionData(ref),
+        onRetry: () {
+          retryFromSplit(ref);
+          refreshPredictionData(ref);
+        },
       );
     }
     if (!series.hasValue || !preds.hasValue || !rules.hasValue) {

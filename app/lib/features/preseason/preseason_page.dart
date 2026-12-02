@@ -2,15 +2,18 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import '../../core/config/app_config.dart';
+import '../../core/supabase/db_errors.dart';
 import '../../core/supabase/supabase_client.dart';
 import '../../core/utils/date_format.dart';
+import '../../core/utils/ticker.dart';
 import '../../core/widgets/asset_image.dart';
 import '../../core/widgets/error_retry.dart';
 import '../../core/widgets/profile_action.dart';
 import '../teams/teams_data.dart';
 import 'preseason_data.dart';
 
-const _playoffSlots = 6;
+const _playoffSlots = kPlayoffSlots;
 
 class PreseasonPage extends ConsumerStatefulWidget {
   const PreseasonPage({super.key});
@@ -24,6 +27,20 @@ class _PreseasonPageState extends ConsumerState<PreseasonPage> {
   String? _champion;
   bool _loaded = false;
   bool _saving = false;
+
+  @override
+  void initState() {
+    super.initState();
+    // Copia las elecciones guardadas al estado local una sola vez, sin
+    // modificar estado dentro de build().
+    final current = ref.read(preseasonProvider);
+    if (current.hasValue) _loadFrom(current.requireValue);
+    ref.listenManual(preseasonProvider, (_, next) {
+      if (!_loaded && next.hasValue) {
+        setState(() => _loadFrom(next.requireValue));
+      }
+    });
+  }
 
   /// Copia las elecciones guardadas al estado local, solo la primera vez.
   void _loadFrom(PreseasonPicks? picks) {
@@ -65,22 +82,24 @@ class _PreseasonPageState extends ConsumerState<PreseasonPage> {
       return;
     }
 
+    final container = ProviderScope.containerOf(context, listen: false);
     setState(() => _saving = true);
     try {
       final client = ref.read(supabaseClientProvider);
       final split = await ref.read(currentSplitProvider.future);
       await client.from('preseason_picks').upsert({
-        'user_id': client.auth.currentUser!.id,
+        'user_id': client.auth.currentUser?.id,
         'split_id': split.id,
         'champion_team_id': _champion,
         'playoff_team_ids': _playoffs.toList(),
       }, onConflict: 'user_id,split_id');
-      ref.invalidate(preseasonProvider);
+      container.invalidate(preseasonProvider);
       messenger.showSnackBar(
         const SnackBar(content: Text('Elecciones guardadas.')),
       );
     } on PostgrestException catch (e) {
-      final closed = e.message.contains('cerrada');
+      final closed =
+          e.code == DbError.preseasonClosed || e.message.contains('cerrada');
       messenger.showSnackBar(
         SnackBar(
           content: Text(
@@ -104,6 +123,7 @@ class _PreseasonPageState extends ConsumerState<PreseasonPage> {
     final split = ref.watch(currentSplitProvider);
     final teams = ref.watch(teamsProvider);
     final picks = ref.watch(preseasonProvider);
+    ref.watch(tickProvider); // el cierre se actualiza solo
 
     return Scaffold(
       appBar: AppBar(
@@ -136,7 +156,6 @@ class _PreseasonPageState extends ConsumerState<PreseasonPage> {
 
     final s = split.requireValue;
     final list = teams.requireValue;
-    _loadFrom(picks.requireValue);
 
     final theme = Theme.of(context);
     final locked = !DateTime.now().isBefore(s.startsAt);

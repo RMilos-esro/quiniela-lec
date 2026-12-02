@@ -14,6 +14,13 @@ class RankingPage extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final board = ref.watch(globalLeaderboardProvider);
+    final mine = ref
+        .watch(myGlobalRankProvider)
+        .when(
+          data: (r) => r,
+          loading: () => null,
+          error: (error, stack) => null,
+        );
     final me = supabase.auth.currentUser?.id;
 
     return Scaffold(
@@ -25,35 +32,39 @@ class RankingPage extends ConsumerWidget {
         loading: () => const Center(child: CircularProgressIndicator()),
         error: (error, stack) => ErrorRetry(
           message: 'No se pudo cargar el ranking.',
-          onRetry: () => ref.invalidate(globalLeaderboardProvider),
+          onRetry: () => retryFromSplit(ref),
         ),
-        data: (rows) {
-          LeaderRow? mine;
-          for (final r in rows) {
-            if (r.userId == me) mine = r;
-          }
-          return RefreshIndicator(
-            onRefresh: () async {
-              ref.invalidate(globalLeaderboardProvider);
-              await ref.read(globalLeaderboardProvider.future);
-            },
-            child: ListView(
-              physics: const AlwaysScrollableScrollPhysics(),
-              padding: const EdgeInsets.all(16),
-              children: [
-                if (mine != null)
-                  Card(
-                    child: ListTile(
-                      leading: const Icon(Icons.leaderboard),
-                      title: Text('Tu posición: #${mine.rank} de ${rows.length}'),
-                      trailing: Text('${mine.points} pts'),
-                    ),
+        data: (rows) => RefreshIndicator(
+          onRefresh: () async {
+            ref.invalidate(globalLeaderboardProvider);
+            ref.invalidate(myGlobalRankProvider);
+            await ref.read(globalLeaderboardProvider.future);
+          },
+          child: ListView(
+            physics: const AlwaysScrollableScrollPhysics(),
+            padding: const EdgeInsets.all(16),
+            children: [
+              if (mine != null)
+                Card(
+                  child: ListTile(
+                    leading: const Icon(Icons.leaderboard),
+                    title: Text('Tu posición: #${mine.rank} de ${mine.total}'),
+                    trailing: Text('${mine.points} pts'),
                   ),
-                LeaderboardCard(rows: rows, meId: me),
-              ],
-            ),
-          );
-        },
+                ),
+              LeaderboardCard(rows: rows, meId: me),
+              if (mine != null && mine.total > rows.length)
+                Padding(
+                  padding: const EdgeInsets.only(top: 8),
+                  child: Text(
+                    'Se muestran los ${rows.length} primeros.',
+                    textAlign: TextAlign.center,
+                    style: Theme.of(context).textTheme.bodySmall,
+                  ),
+                ),
+            ],
+          ),
+        ),
       ),
     );
   }

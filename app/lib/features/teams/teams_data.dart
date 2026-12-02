@@ -1,6 +1,9 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/supabase/supabase_client.dart';
+import 'team.dart';
+
+export 'team.dart';
 
 const roleOrder = ['TOP', 'JUNGLE', 'MID', 'ADC', 'SUPPORT'];
 
@@ -16,25 +19,12 @@ class SeasonSplit {
   final DateTime startsAt;
 }
 
-class Team {
-  const Team({
-    required this.id,
-    required this.name,
-    required this.shortName,
-    required this.logoAsset,
-  });
+/// No hay ningun split en la base de datos.
+class NoSplitException implements Exception {
+  const NoSplitException();
 
-  factory Team.fromJson(Map<String, dynamic> json) => Team(
-    id: json['id'] as String,
-    name: json['name'] as String,
-    shortName: json['short_name'] as String,
-    logoAsset: json['logo_asset'] as String,
-  );
-
-  final String id;
-  final String name;
-  final String shortName;
-  final String logoAsset;
+  @override
+  String toString() => 'No hay ningun split configurado en la base de datos.';
 }
 
 class RosterEntry {
@@ -55,15 +45,19 @@ class RosterEntry {
   final bool isStarter;
 }
 
-/// El split mas reciente (por fecha de inicio).
+/// El split activo: el marcado con `is_current` (ver 14_split_and_profiles.sql).
+/// Si ninguno lo esta, el de inicio mas reciente. Asi, insertar el siguiente
+/// split en la base de datos no cambia nada hasta que se active a proposito.
 final currentSplitProvider = FutureProvider<SeasonSplit>((ref) async {
   final client = ref.watch(supabaseClientProvider);
-  final row = await client
+  final rows = await client
       .from('splits')
       .select('id, name, starts_at')
+      .order('is_current', ascending: false)
       .order('starts_at', ascending: false)
-      .limit(1)
-      .single();
+      .limit(1);
+  if (rows.isEmpty) throw const NoSplitException();
+  final row = rows.first;
   return SeasonSplit(
     id: row['id'] as String,
     name: row['name'] as String,

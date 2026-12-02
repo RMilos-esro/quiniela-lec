@@ -41,12 +41,21 @@ class _AuthRefresh extends ChangeNotifier {
   String? _ensuredFor;
 
   Future<void> _ensureProfile(SupabaseClient client, String uid) async {
-    try {
-      await client.rpc('ensure_profile');
-    } on PostgrestException catch (error) {
-      if (_ensuredFor == uid) _ensuredFor = null;
-      debugPrint('Could not ensure profile (${error.code}): ${error.message}');
+    // Cualquier fallo (tambien de red, no solo PostgrestException) se
+    // reintenta unas veces; si se agotan, se libera `_ensuredFor` para que el
+    // proximo evento de sesion lo vuelva a intentar.
+    for (var attempt = 1; attempt <= 3; attempt++) {
+      try {
+        await client.rpc('ensure_profile');
+        return;
+      } catch (error) {
+        debugPrint('Could not ensure profile (attempt $attempt): $error');
+        if (attempt < 3) {
+          await Future<void>.delayed(Duration(seconds: 2 * attempt));
+        }
+      }
     }
+    if (_ensuredFor == uid) _ensuredFor = null;
   }
 
   @override

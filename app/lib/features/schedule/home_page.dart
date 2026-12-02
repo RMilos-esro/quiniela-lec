@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../core/config/app_config.dart';
 import '../../core/widgets/asset_image.dart';
 import '../../core/widgets/error_retry.dart';
 import '../../core/widgets/profile_action.dart';
@@ -27,7 +28,7 @@ class HomePage extends ConsumerWidget {
         loading: () => const Center(child: CircularProgressIndicator()),
         error: (error, stack) => ErrorRetry(
           message: 'No se pudo cargar el calendario.',
-          onRetry: () => ref.invalidate(seriesProvider),
+          onRetry: () => retryFromSplit(ref),
         ),
         data: (all) {
           final upcoming = all.where((s) => !s.isFinished).take(5).toList();
@@ -88,7 +89,7 @@ class HomePage extends ConsumerWidget {
                 ),
                 const SizedBox(height: 8),
                 Text(
-                  'Los 6 primeros llegan a playoffs. Desempate aproximado: '
+                  'Los $kPlayoffSlots primeros llegan a playoffs. Desempate aproximado: '
                   'duelo directo, partidas y fuerza de victoria. Un * indica un '
                   'empate que estos datos no pueden resolver; lo decide Riot '
                   '(por ejemplo, con el tiempo de victoria o un partido de '
@@ -127,6 +128,8 @@ class _StandingsCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
+    // Sin ninguna serie jugada no hay clasificados que resaltar.
+    final started = rows.any((r) => r.seriesW + r.seriesL > 0);
     return Card(
       clipBehavior: Clip.antiAlias,
       child: Column(
@@ -136,7 +139,9 @@ class _StandingsCard extends StatelessWidget {
               decoration: BoxDecoration(
                 border: Border(
                   left: BorderSide(
-                    color: i < 6 ? scheme.primary : Colors.transparent,
+                    color: started && i < kPlayoffSlots
+                        ? scheme.primary
+                        : Colors.transparent,
                     width: 4,
                   ),
                 ),

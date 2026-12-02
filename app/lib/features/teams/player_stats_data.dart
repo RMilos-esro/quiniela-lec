@@ -4,6 +4,30 @@ import '../../core/supabase/supabase_client.dart';
 
 const playerStatsSeason = 2026;
 
+const _competitionNames = {
+  'EWC': 'Esports World Cup',
+  'FST': 'First Stand',
+  'MSI': 'Mid-Season Invitational',
+  'WLDs': 'Worlds',
+  'EM': 'EMEA Masters',
+  'LFL': 'LFL (Francia)',
+  'LCP': 'LCP (Pacifico)',
+  'LCS': 'LCS (Norteamerica)',
+  'LPL': 'LPL (China)',
+  'LCKC': 'LCK Challengers',
+  'CBLOL': 'CBLOL (Brasil)',
+  'TCL': 'TCL (Turquia)',
+  'KeSPA Cup': 'KeSPA Cup',
+};
+
+/// Codigo de competicion con su nombre cuando se conoce ('EWC · Esports World
+/// Cup'). Los codigos sin entrada (DCGI, WSCI, AM, LES...) se muestran tal cual:
+/// anade aqui su nombre cuando lo tengas claro.
+String competitionLabel(String code) {
+  final name = _competitionNames[code];
+  return name == null || name == code ? code : '$code · $name';
+}
+
 class PlayerChampionStats {
   const PlayerChampionStats({
     required this.champion,
@@ -95,7 +119,8 @@ final playerStatsProvider = FutureProvider<Map<String, List<PlayerSeasonStats>>>
       )
       .eq('season', playerStatsSeason);
   final championRows = <Map<String, dynamic>>[];
-  for (var start = 0; ; start += 500) {
+  var start = 0;
+  while (true) {
     final page = await client
         .from('player_champion_stats')
         .select(
@@ -108,7 +133,8 @@ final playerStatsProvider = FutureProvider<Map<String, List<PlayerSeasonStats>>>
         .order('champion')
         .range(start, start + 499);
     championRows.addAll(page);
-    if (page.length < 500) break;
+    if (page.isEmpty) break;
+    start += page.length;
   }
 
   final championsByPlayer = <String, Map<String, List<PlayerChampionStats>>>{};

@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import '../../core/supabase/db_errors.dart';
 import '../../core/supabase/supabase_client.dart';
 import 'leagues_data.dart';
 
@@ -26,20 +27,21 @@ class _JoinPageState extends ConsumerState<JoinPage> {
       _error = null;
     });
     final router = GoRouter.of(context);
+    final container = ProviderScope.containerOf(context, listen: false);
     try {
       final id = await ref.read(supabaseClientProvider).rpc(
         'join_league',
         params: {'p_code': widget.code},
       );
-      ref.invalidate(myLeaguesProvider);
-      router.go('/ligas/$id');
-    } on PostgrestException catch (e) {
-      if (mounted) {
-        setState(() {
-          _error =
-              e.message.contains('codigo') ? 'Código no válido.' : e.message;
-        });
+      // join_league devuelve null si el codigo no existe.
+      if (id == null) {
+        if (mounted) setState(() => _error = 'Código no válido.');
+        return;
       }
+      container.invalidate(myLeaguesProvider);
+      if (mounted) router.go('/ligas/$id');
+    } on PostgrestException catch (e) {
+      if (mounted) setState(() => _error = joinErrorMessage(e));
     } finally {
       if (mounted) setState(() => _busy = false);
     }

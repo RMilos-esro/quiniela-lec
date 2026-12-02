@@ -1,0 +1,9 @@
+Pruebas de las migraciones 12-14 contra un Postgres real (sin tocar tu Supabase).
+
+  pip install pgserver "psycopg[binary]"
+  python3 tools/sql_check/behave.py
+
+baseline.sql RECONSTRUYE el estado que dejan tus scripts 02-09 (no incluye 01a,
+asi que splits/teams/players/rosters/profiles son un supuesto). Si tu esquema
+real difiere, ajusta el baseline. Para probar una migracion futura, anadela a
+la lista de la cabecera de behave.py y escribe sus comprobaciones.

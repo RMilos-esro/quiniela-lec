@@ -2,8 +2,10 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import '../../core/supabase/db_errors.dart';
 import '../../core/supabase/supabase_client.dart';
 import '../../core/utils/date_format.dart';
+import '../../core/utils/ticker.dart';
 import '../../core/widgets/asset_image.dart';
 import '../schedule/schedule_data.dart';
 import '../teams/teams_data.dart';
@@ -32,10 +34,16 @@ class PredictionCard extends ConsumerStatefulWidget {
   ConsumerState<PredictionCard> createState() => _PredictionCardState();
 }
 
-class _PredictionCardState extends ConsumerState<PredictionCard> {
+class _PredictionCardState extends ConsumerState<PredictionCard>
+    with AutomaticKeepAliveClientMixin {
   String? _winner;
   int? _loserWins;
   bool _saving = false;
+
+  // Conserva lo elegido aunque la tarjeta salga de pantalla al desplazarse
+  // o se cambie de pestana antes de guardar.
+  @override
+  bool get wantKeepAlive => true;
 
   @override
   void initState() {
@@ -46,21 +54,23 @@ class _PredictionCardState extends ConsumerState<PredictionCard> {
 
   Future<void> _save() async {
     final messenger = ScaffoldMessenger.of(context);
+    final container = ProviderScope.containerOf(context, listen: false);
     setState(() => _saving = true);
     try {
       final client = ref.read(supabaseClientProvider);
       await client.from('predictions').upsert({
-        'user_id': client.auth.currentUser!.id,
+        'user_id': client.auth.currentUser?.id,
         'series_id': widget.series.id,
         'predicted_winner_id': _winner,
         'predicted_loser_wins': _loserWins,
       }, onConflict: 'user_id,series_id');
-      ref.invalidate(myPredictionsProvider);
+      container.invalidate(myPredictionsProvider);
       messenger.showSnackBar(
         const SnackBar(content: Text('Predicción guardada.')),
       );
     } on PostgrestException catch (e) {
-      final closed = e.message.contains('cerradas');
+      final closed =
+          e.code == DbError.predictionsClosed || e.message.contains('cerradas');
       messenger.showSnackBar(
         SnackBar(
           content: Text(
@@ -81,6 +91,8 @@ class _PredictionCardState extends ConsumerState<PredictionCard> {
 
   @override
   Widget build(BuildContext context) {
+    super.build(context); // AutomaticKeepAliveClientMixin
+    ref.watch(tickProvider); // el cierre y la cuenta atras se actualizan solos
     final s = widget.series;
     final theme = Theme.of(context);
     final a = widget.teams[s.teamAId];

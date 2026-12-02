@@ -32,7 +32,7 @@ class TeamDetailPage extends ConsumerWidget {
         appBar: AppBar(),
         body: ErrorRetry(
           message: 'No se pudo cargar la plantilla.',
-          onRetry: () => ref.invalidate(rostersProvider),
+          onRetry: () => retryFromSplit(ref),
         ),
       ),
       data: (all) {
