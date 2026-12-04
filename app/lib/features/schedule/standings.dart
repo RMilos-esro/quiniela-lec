@@ -10,9 +10,14 @@ class StandingRow {
     required this.gameW,
     required this.gameL,
     this.tiedUnresolved = false,
+    this.form = const [],
   });
 
   final Team team;
+
+  /// Últimas series de liga regular, de la más antigua a la más reciente
+  /// (true = victoria). Máximo 5.
+  final List<bool> form;
 
   /// True si, con la liga regular terminada, los datos no bastan para
   /// desempatar a este equipo y el empate afecta a puestos de playoffs
@@ -34,6 +39,7 @@ class _Acc {
   int seriesL = 0;
   int gameW = 0;
   int gameL = 0;
+  final List<bool> form = [];
   final Map<String, int> h2hSeries = {}; // series ganadas a cada rival
   final Map<String, int> h2hGames = {}; // diferencia de partidas con cada rival
 }
@@ -75,10 +81,14 @@ List<StandingRow> computeStandings(
     if (sa > sb) {
       a.seriesW++;
       b.seriesL++;
+      a.form.add(true);
+      b.form.add(false);
       a.h2hSeries[b.team.id] = (a.h2hSeries[b.team.id] ?? 0) + 1;
     } else if (sb > sa) {
       b.seriesW++;
       a.seriesL++;
+      b.form.add(true);
+      a.form.add(false);
       b.h2hSeries[a.team.id] = (b.h2hSeries[a.team.id] ?? 0) + 1;
     }
   }
@@ -114,6 +124,7 @@ List<StandingRow> computeStandings(
           gameW: a.gameW,
           gameL: a.gameL,
           tiedUnresolved: tied,
+          form: a.form.length > 5 ? a.form.sublist(a.form.length - 5) : a.form,
         ),
       );
     }

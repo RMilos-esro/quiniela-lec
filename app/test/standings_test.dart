@@ -65,6 +65,36 @@ void main() {
       expect(rows[0].gameDiff, 3);
     });
 
+    test('conserva las últimas cinco series en orden cronológico', () {
+      final rows = computeStandings(
+        [
+          series('A', 'B', 2, 1),
+          series('A', 'B', 1, 2),
+          series('A', 'B', 2, 0),
+          series('A', 'B', 1, 2),
+          series('A', 'B', 2, 1),
+          series('A', 'B', 2, 0),
+          series('A', 'B', 0, 2),
+        ],
+        [team('A'), team('B')],
+      );
+
+      expect(rows.singleWhere((row) => row.team.id == 'A').form, [
+        true,
+        false,
+        true,
+        true,
+        false,
+      ]);
+      expect(rows.singleWhere((row) => row.team.id == 'B').form, [
+        false,
+        true,
+        false,
+        false,
+        true,
+      ]);
+    });
+
     test('el duelo directo desempata a dos equipos con las mismas series', () {
       // B y C ganan una serie cada uno; B gano a C.
       final rows = computeStandings(
@@ -106,51 +136,57 @@ void main() {
       expect(order(rows).take(4).toList(), ['X', 'C', 'B', 'A']);
     });
 
-    test('ganar dos veces al mismo rival cuenta dos veces en la fuerza de victoria', () {
-      final rows = computeStandings(
-        [
-          series('Zeta', 'X', 2, 0),
-          series('Zeta', 'X', 2, 0),
-          series('Alpha', 'Y', 2, 0),
-          series('Alpha', 'Z', 2, 0),
-          series('X', 'P', 2, 0), // X: 1 victoria
-          series('Y', 'Q', 2, 0), // Y: 1 victoria, Z: 0
-        ],
-        [
-          for (final n in ['Zeta', 'Alpha', 'X', 'Y', 'Z', 'P', 'Q']) team(n),
-        ],
-      );
-      // Zeta y Alpha: 2 series, 100% de partidas, sin duelo directo.
-      // fuerza: Zeta = 2 x 1 = 2; Alpha = 1 + 0 = 1. Alfabeticamente iria Alpha.
-      expect(order(rows).take(2).toList(), ['Zeta', 'Alpha']);
-    });
+    test(
+      'ganar dos veces al mismo rival cuenta dos veces en la fuerza de victoria',
+      () {
+        final rows = computeStandings(
+          [
+            series('Zeta', 'X', 2, 0),
+            series('Zeta', 'X', 2, 0),
+            series('Alpha', 'Y', 2, 0),
+            series('Alpha', 'Z', 2, 0),
+            series('X', 'P', 2, 0), // X: 1 victoria
+            series('Y', 'Q', 2, 0), // Y: 1 victoria, Z: 0
+          ],
+          [
+            for (final n in ['Zeta', 'Alpha', 'X', 'Y', 'Z', 'P', 'Q']) team(n),
+          ],
+        );
+        // Zeta y Alpha: 2 series, 100% de partidas, sin duelo directo.
+        // fuerza: Zeta = 2 x 1 = 2; Alpha = 1 + 0 = 1. Alfabeticamente iria Alpha.
+        expect(order(rows).take(2).toList(), ['Zeta', 'Alpha']);
+      },
+    );
 
-    test('empate irresoluble: se marca solo al acabar la liga y dentro de playoffs', () {
-      final done = [series('A', 'B', 2, 0), series('B', 'A', 2, 0)];
-      final rows = computeStandings(done, [team('A'), team('B')]);
-      expect(order(rows), ['A', 'B']); // alfabetico
-      expect(rows.every((r) => r.tiedUnresolved), isTrue);
+    test(
+      'empate irresoluble: se marca solo al acabar la liga y dentro de playoffs',
+      () {
+        final done = [series('A', 'B', 2, 0), series('B', 'A', 2, 0)];
+        final rows = computeStandings(done, [team('A'), team('B')]);
+        expect(order(rows), ['A', 'B']); // alfabetico
+        expect(rows.every((r) => r.tiedUnresolved), isTrue);
 
-      // con un solo puesto de playoffs, el empate de los puestos 1-2 sigue
-      // afectando al corte; con 0 puestos ya no importa.
-      expect(
-        computeStandings(done, [
-          team('A'),
-          team('B'),
-        ], playoffSlots: 0).any((r) => r.tiedUnresolved),
-        isFalse,
-      );
+        // con un solo puesto de playoffs, el empate de los puestos 1-2 sigue
+        // afectando al corte; con 0 puestos ya no importa.
+        expect(
+          computeStandings(done, [
+            team('A'),
+            team('B'),
+          ], playoffSlots: 0).any((r) => r.tiedUnresolved),
+          isFalse,
+        );
 
-      // liga sin terminar: no se marca nada
-      final pending = [...done, series('A', 'B', 0, 0, finished: false)];
-      expect(
-        computeStandings(pending, [
-          team('A'),
-          team('B'),
-        ]).any((r) => r.tiedUnresolved),
-        isFalse,
-      );
-    });
+        // liga sin terminar: no se marca nada
+        final pending = [...done, series('A', 'B', 0, 0, finished: false)];
+        expect(
+          computeStandings(pending, [
+            team('A'),
+            team('B'),
+          ]).any((r) => r.tiedUnresolved),
+          isFalse,
+        );
+      },
+    );
 
     test('un empate por debajo del corte de playoffs no se marca', () {
       final rows = computeStandings(
