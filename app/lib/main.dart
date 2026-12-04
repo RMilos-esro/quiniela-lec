@@ -38,7 +38,7 @@ class _StartupConfigurationErrorApp extends StatelessWidget {
   @override
   Widget build(BuildContext context) => MaterialApp(
     title: 'Quiniela LEC',
-    theme: AppTheme.darkTheme,
+    theme: AppTheme.dark,
     home: Scaffold(
       body: Center(
         child: Padding(
@@ -81,9 +81,7 @@ class QuinielaApp extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     return MaterialApp.router(
       title: 'Quiniela LEC',
-      theme: AppTheme.lightTheme,
-      darkTheme: AppTheme.darkTheme,
-      themeMode: ThemeMode.dark,
+      theme: AppTheme.dark,
       locale: const Locale('es'),
       supportedLocales: const [Locale('es'), Locale('en')],
       localizationsDelegates: GlobalMaterialLocalizations.delegates,

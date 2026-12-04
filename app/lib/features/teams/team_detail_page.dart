@@ -6,6 +6,7 @@ import '../../core/widgets/asset_image.dart';
 import '../../core/widgets/error_retry.dart';
 import '../../core/widgets/profile_action.dart';
 import 'teams_data.dart';
+import '../../core/widgets/team_backdrop.dart';
 
 const _playersGrid = SliverGridDelegateWithMaxCrossAxisExtent(
   maxCrossAxisExtent: 220,
@@ -49,18 +50,27 @@ class TeamDetailPage extends ConsumerWidget {
         final subs = entries.where((e) => !e.isStarter).toList();
 
         return Scaffold(
+          extendBodyBehindAppBar: true,
           appBar: AppBar(
-            title: Text(team.name),
+            backgroundColor: Colors.transparent,
             actions: const [ProfileAction()],
           ),
-          body: CustomScrollView(
-            slivers: [
-              SliverToBoxAdapter(child: _TeamHeader(team: team)),
-              ..._playerSection(context, 'Titulares', starters),
-              if (subs.isNotEmpty)
-                ..._playerSection(context, 'Suplentes', subs),
-              const SliverToBoxAdapter(child: SizedBox(height: 24)),
-            ],
+          body: TeamBackdrop(
+            team: team,
+            child: CustomScrollView(
+              slivers: [
+                SliverToBoxAdapter(
+                  child: SizedBox(
+                    height: kToolbarHeight + MediaQuery.paddingOf(context).top,
+                  ),
+                ),
+                SliverToBoxAdapter(child: _TeamHeader(team: team)),
+                ..._playerSection(context, 'Titulares', starters),
+                if (subs.isNotEmpty)
+                  ..._playerSection(context, 'Suplentes', subs),
+                const SliverToBoxAdapter(child: SizedBox(height: 24)),
+              ],
+            ),
           ),
         );
       },

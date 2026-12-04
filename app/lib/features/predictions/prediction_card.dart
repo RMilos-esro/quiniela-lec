@@ -2,10 +2,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
-import '../../core/supabase/db_errors.dart';
 import '../../core/supabase/supabase_client.dart';
+import '../../core/theme/app_theme.dart';
 import '../../core/utils/date_format.dart';
-import '../../core/utils/ticker.dart';
 import '../../core/widgets/asset_image.dart';
 import '../schedule/schedule_data.dart';
 import '../teams/teams_data.dart';
@@ -13,9 +12,8 @@ import 'predictions_data.dart';
 
 /// Tarjeta para pronosticar una serie (ganador + marcador).
 ///
-/// No depende de la pantalla donde se coloque: hoy vive en la pestana
-/// Quiniela y mas adelante podra usarse tal cual dentro de cada liga, porque
-/// la prediccion es una sola por serie y cuenta en todas tus ligas.
+/// No depende de la pantalla donde se coloque: vive en la pestana Quiniela y
+/// dentro de cada liga, porque la prediccion es una sola por serie.
 class PredictionCard extends ConsumerStatefulWidget {
   const PredictionCard({
     super.key,
@@ -34,16 +32,10 @@ class PredictionCard extends ConsumerStatefulWidget {
   ConsumerState<PredictionCard> createState() => _PredictionCardState();
 }
 
-class _PredictionCardState extends ConsumerState<PredictionCard>
-    with AutomaticKeepAliveClientMixin {
+class _PredictionCardState extends ConsumerState<PredictionCard> {
   String? _winner;
   int? _loserWins;
   bool _saving = false;
-
-  // Conserva lo elegido aunque la tarjeta salga de pantalla al desplazarse
-  // o se cambie de pestana antes de guardar.
-  @override
-  bool get wantKeepAlive => true;
 
   @override
   void initState() {
@@ -54,23 +46,21 @@ class _PredictionCardState extends ConsumerState<PredictionCard>
 
   Future<void> _save() async {
     final messenger = ScaffoldMessenger.of(context);
-    final container = ProviderScope.containerOf(context, listen: false);
     setState(() => _saving = true);
     try {
       final client = ref.read(supabaseClientProvider);
       await client.from('predictions').upsert({
-        'user_id': client.auth.currentUser?.id,
+        'user_id': client.auth.currentUser!.id,
         'series_id': widget.series.id,
         'predicted_winner_id': _winner,
         'predicted_loser_wins': _loserWins,
       }, onConflict: 'user_id,series_id');
-      container.invalidate(myPredictionsProvider);
+      ref.invalidate(myPredictionsProvider);
       messenger.showSnackBar(
         const SnackBar(content: Text('Predicción guardada.')),
       );
     } on PostgrestException catch (e) {
-      final closed =
-          e.code == DbError.predictionsClosed || e.message.contains('cerradas');
+      final closed = e.message.contains('cerradas');
       messenger.showSnackBar(
         SnackBar(
           content: Text(
@@ -82,7 +72,9 @@ class _PredictionCardState extends ConsumerState<PredictionCard>
       );
     } catch (_) {
       messenger.showSnackBar(
-        const SnackBar(content: Text('No se pudo guardar. Inténtalo de nuevo.')),
+        const SnackBar(
+          content: Text('No se pudo guardar. Inténtalo de nuevo.'),
+        ),
       );
     } finally {
       if (mounted) setState(() => _saving = false);
@@ -91,10 +83,9 @@ class _PredictionCardState extends ConsumerState<PredictionCard>
 
   @override
   Widget build(BuildContext context) {
-    super.build(context); // AutomaticKeepAliveClientMixin
-    ref.watch(tickProvider); // el cierre y la cuenta atras se actualizan solos
     final s = widget.series;
     final theme = Theme.of(context);
+    final muted = theme.colorScheme.onSurfaceVariant;
     final a = widget.teams[s.teamAId];
     final b = widget.teams[s.teamBId];
     if (a == null || b == null) return const SizedBox.shrink();
@@ -104,22 +95,28 @@ class _PredictionCardState extends ConsumerState<PredictionCard>
     final locked =
         !DateTime.now().isBefore(s.scheduledAt) || s.status != 'scheduled';
     final dirty = _winner != saved?.winnerId || _loserWins != saved?.loserWins;
-    final canSave = !locked &&
-        !_saving &&
-        _winner != null &&
-        _loserWins != null &&
-        dirty;
+    final canSave =
+        !locked && !_saving && _winner != null && _loserWins != null && dirty;
 
-    final remaining = formatRemaining(s.scheduledAt.difference(DateTime.now()));
+    final left = s.scheduledAt.difference(DateTime.now());
+    final remaining = formatRemaining(left);
     final String status;
+    final Color statusColor;
+    final IconData statusIcon;
     if (locked) {
       status = saved == null
           ? 'Cerrada · sin predicción'
           : 'Cerrada · predicción guardada';
+      statusColor = AppColors.miss;
+      statusIcon = Icons.lock_outline;
     } else if (saved != null && !dirty) {
       status = 'Guardada · cierra $remaining';
+      statusColor = AppColors.hit;
+      statusIcon = Icons.check_circle_outline;
     } else {
       status = 'Cierra $remaining';
+      statusColor = left < const Duration(hours: 3) ? AppColors.warn : muted;
+      statusIcon = Icons.schedule;
     }
 
     final rule = widget.rule;
@@ -129,68 +126,121 @@ class _PredictionCardState extends ConsumerState<PredictionCard>
       formatDateTimeEs(s.scheduledAt),
     ].join(' · ');
 
+    Widget team(Team t) => _Choice(
+      accent: t.color,
+      selected: _winner == t.id,
+      dimmed: _winner != null && _winner != t.id,
+      enabled: !locked,
+      onTap: () => setState(() => _winner = t.id),
+      child: Padding(
+        padding: const EdgeInsets.all(12),
+        child: Column(
+          children: [
+            SizedBox(width: 56, height: 56, child: AssetPic(t.logoAsset)),
+            const SizedBox(height: 6),
+            Text(
+              t.name,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              textAlign: TextAlign.center,
+              style: theme.textTheme.titleMedium,
+            ),
+          ],
+        ),
+      ),
+    );
+
     return Card(
       child: Padding(
         padding: const EdgeInsets.all(16),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Text(
-              info,
-              style: theme.textTheme.bodySmall?.copyWith(
-                color: theme.colorScheme.onSurfaceVariant,
-              ),
+            Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    info.toUpperCase(),
+                    style: theme.textTheme.labelSmall?.copyWith(
+                      color: muted,
+                      letterSpacing: 1,
+                    ),
+                  ),
+                ),
+                if (rule != null)
+                  Text(
+                    'HASTA +${rule.winnerPoints + rule.exactScorePoints}',
+                    style: theme.textTheme.titleSmall?.copyWith(
+                      color: theme.colorScheme.primary,
+                      fontWeight: FontWeight.bold,
+                    ),
+                  ),
+              ],
             ),
             const SizedBox(height: 12),
             Row(
               children: [
-                Expanded(
-                  child: _TeamButton(
-                    team: a,
-                    selected: _winner == a.id,
-                    enabled: !locked,
-                    onTap: () => setState(() => _winner = a.id),
+                Expanded(child: team(a)),
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 10),
+                  child: Text(
+                    'VS',
+                    style: theme.textTheme.titleMedium?.copyWith(color: muted),
                   ),
                 ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: _TeamButton(
-                    team: b,
-                    selected: _winner == b.id,
-                    enabled: !locked,
-                    onTap: () => setState(() => _winner = b.id),
-                  ),
-                ),
+                Expanded(child: team(b)),
               ],
             ),
-            const SizedBox(height: 12),
-            Text('Marcador', style: theme.textTheme.labelLarge),
-            const SizedBox(height: 8),
-            Wrap(
-              spacing: 8,
-              children: [
-                for (var l = 0; l < need; l++)
-                  ChoiceChip(
-                    label: Text('$need-$l'),
-                    selected: _loserWins == l,
-                    onSelected: locked || _winner == null
-                        ? null
-                        : (_) => setState(() => _loserWins = l),
-                  ),
-              ],
-            ),
-            if (rule != null) ...[
-              const SizedBox(height: 8),
+            if (_winner != null) ...[
+              const SizedBox(height: 16),
               Text(
-                'Ganador +${rule.winnerPoints} · marcador exacto '
-                '+${rule.exactScorePoints}',
-                style: theme.textTheme.bodySmall,
+                rule == null
+                    ? 'MARCADOR'
+                    : 'MARCADOR · ganador +${rule.winnerPoints}, '
+                          'exacto +${rule.exactScorePoints}',
+                style: theme.textTheme.labelSmall?.copyWith(
+                  color: muted,
+                  letterSpacing: 1,
+                ),
+              ),
+              const SizedBox(height: 8),
+              Row(
+                children: [
+                  for (var l = 0; l < need; l++) ...[
+                    if (l > 0) const SizedBox(width: 8),
+                    Expanded(
+                      child: _Choice(
+                        selected: _loserWins == l,
+                        enabled: !locked,
+                        onTap: () => setState(() => _loserWins = l),
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(vertical: 12),
+                          child: Center(
+                            child: Text(
+                              '$need – $l',
+                              style: theme.textTheme.headlineSmall,
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ],
+                ],
               ),
             ],
-            const SizedBox(height: 12),
+            const SizedBox(height: 16),
             Row(
               children: [
-                Expanded(child: Text(status, style: theme.textTheme.bodySmall)),
+                Icon(statusIcon, size: 16, color: statusColor),
+                const SizedBox(width: 6),
+                Expanded(
+                  child: Text(
+                    status,
+                    style: theme.textTheme.bodySmall?.copyWith(
+                      color: statusColor,
+                    ),
+                  ),
+                ),
                 FilledButton(
                   onPressed: canSave ? _save : null,
                   child: Text(_saving ? 'Guardando…' : 'Guardar'),
@@ -204,50 +254,42 @@ class _PredictionCardState extends ConsumerState<PredictionCard>
   }
 }
 
-class _TeamButton extends StatelessWidget {
-  const _TeamButton({
-    required this.team,
+/// Casilla elegible: la usan los dos equipos y los botones de marcador.
+class _Choice extends StatelessWidget {
+  const _Choice({
     required this.selected,
     required this.enabled,
     required this.onTap,
+    required this.child,
+    this.dimmed = false,
+    this.accent,
   });
 
-  final Team team;
   final bool selected;
   final bool enabled;
+  final bool dimmed;
   final VoidCallback onTap;
-
+  final Widget child;
+  final Color? accent;
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
-    return Material(
-      color: selected ? scheme.primaryContainer : scheme.surfaceContainerHighest,
-      clipBehavior: Clip.antiAlias,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(12),
-        side: BorderSide(
-          color: selected ? scheme.primary : Colors.transparent,
-          width: 2,
-        ),
-      ),
-      child: InkWell(
-        onTap: enabled ? onTap : null,
-        child: Padding(
-          padding: const EdgeInsets.all(12),
-          child: Column(
-            children: [
-              SizedBox(width: 48, height: 48, child: AssetPic(team.logoAsset)),
-              const SizedBox(height: 6),
-              Text(
-                team.name,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                textAlign: TextAlign.center,
-                style: Theme.of(context).textTheme.labelLarge,
-              ),
-            ],
+    final c = accent ?? scheme.primary;
+    return Opacity(
+      opacity: dimmed ? 0.45 : 1,
+      child: Material(
+        color: selected
+            ? c.withValues(alpha: 0.18)
+            : scheme.surfaceContainerHigh,
+        clipBehavior: Clip.antiAlias,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(6),
+          side: BorderSide(
+            color: selected ? c : scheme.outlineVariant,
+            width: selected ? 2 : 1,
           ),
         ),
+        child: InkWell(onTap: enabled ? onTap : null, child: child),
       ),
     );
   }
