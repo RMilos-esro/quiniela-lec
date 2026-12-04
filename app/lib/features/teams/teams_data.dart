@@ -1,8 +1,18 @@
+import 'package:flutter/painting.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/supabase/supabase_client.dart';
 
 const roleOrder = ['TOP', 'JUNGLE', 'MID', 'ADC', 'SUPPORT'];
+
+const _fallbackColor = Color(0xFF3A4660);
+
+Color _parseColor(String? hex) {
+  final v = (hex != null && hex.length == 7)
+      ? int.tryParse(hex.substring(1), radix: 16)
+      : null;
+  return v == null ? _fallbackColor : Color(0xFF000000 | v);
+}
 
 class SeasonSplit {
   const SeasonSplit({
@@ -22,6 +32,7 @@ class Team {
     required this.name,
     required this.shortName,
     required this.logoAsset,
+    required this.color,
   });
 
   factory Team.fromJson(Map<String, dynamic> json) => Team(
@@ -29,12 +40,14 @@ class Team {
     name: json['name'] as String,
     shortName: json['short_name'] as String,
     logoAsset: json['logo_asset'] as String,
+    color: _parseColor(json['color'] as String?),
   );
 
   final String id;
   final String name;
   final String shortName;
   final String logoAsset;
+  final Color color;
 }
 
 class RosterEntry {
@@ -80,7 +93,7 @@ final rostersProvider = FutureProvider<List<RosterEntry>>((ref) async {
       .from('rosters')
       .select(
         'role, is_starter, players(id, nickname, image_asset), '
-        'teams(id, name, short_name, logo_asset)',
+        'teams(id, name, short_name, logo_asset, color)',
       )
       .eq('split_id', split.id);
 

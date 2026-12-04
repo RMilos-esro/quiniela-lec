@@ -173,11 +173,17 @@ class _PlayerCard extends StatelessWidget {
                     ],
                   ),
                   const SizedBox(height: 2),
-                  Text(
-                    entry.role,
-                    style: theme.textTheme.labelMedium?.copyWith(
-                      color: theme.colorScheme.primary,
-                    ),
+                  Row(
+                    children: [
+                      _RoleIcon(entry.role, size: 18),
+                      const SizedBox(width: 6),
+                      Text(
+                        entry.role,
+                        style: theme.textTheme.labelMedium?.copyWith(
+                          color: theme.colorScheme.primary,
+                        ),
+                      ),
+                    ],
                   ),
                 ],
               ),
@@ -185,6 +191,34 @@ class _PlayerCard extends StatelessWidget {
           ],
         ),
       ),
+    );
+  }
+}
+
+class _RoleIcon extends StatelessWidget {
+  const _RoleIcon(this.role, {this.size = 18});
+
+  final String role;
+  final double size;
+
+  static const _files = {
+    'TOP': 'Top_icon.png',
+    'JUNGLE': 'Jungle_icon.png',
+    'MID': 'Mid_icon.png',
+    'ADC': 'ADC_icon.png',
+    'SUPPORT': 'Support_icon.png',
+  };
+
+  @override
+  Widget build(BuildContext context) {
+    final file = _files[role.toUpperCase()];
+    if (file == null) return Icon(Icons.sports_esports, size: size);
+    return Image.asset(
+      'assets/role_icons/$file',
+      width: size,
+      height: size,
+      errorBuilder: (context, error, stack) =>
+          Icon(Icons.sports_esports, size: size),
     );
   }
 }

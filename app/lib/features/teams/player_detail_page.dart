@@ -5,6 +5,7 @@ import '../../core/widgets/asset_image.dart';
 import '../../core/widgets/error_retry.dart';
 import 'player_stats_data.dart';
 import 'teams_data.dart';
+import '../../core/widgets/team_backdrop.dart';
 
 class PlayerDetailPage extends ConsumerStatefulWidget {
   const PlayerDetailPage({
@@ -59,17 +60,24 @@ class _PlayerDetailPageState extends ConsumerState<PlayerDetailPage> {
         }
 
         return Scaffold(
-          appBar: AppBar(title: Text(player.nickname)),
-          body: stats.when(
-            loading: () => const Center(child: CircularProgressIndicator()),
-            error: (error, stack) => ErrorRetry(
-              message: 'No se pudieron cargar las estadísticas de 2026.',
-              onRetry: () => ref.invalidate(playerStatsProvider),
-            ),
-            data: (statsByPlayer) => _buildDetails(
-              context,
-              player!,
-              statsByPlayer[widget.playerId] ?? const <PlayerSeasonStats>[],
+          extendBodyBehindAppBar: true,
+          appBar: AppBar(
+            backgroundColor: Colors.transparent,
+            title: Text(player.nickname),
+          ),
+          body: TeamBackdrop(
+            team: player.team,
+            child: stats.when(
+              loading: () => const Center(child: CircularProgressIndicator()),
+              error: (error, stack) => ErrorRetry(
+                message: 'No se pudieron cargar las estadísticas de 2026.',
+                onRetry: () => ref.invalidate(playerStatsProvider),
+              ),
+              data: (statsByPlayer) => _buildDetails(
+                context,
+                player!,
+                statsByPlayer[widget.playerId] ?? const <PlayerSeasonStats>[],
+              ),
             ),
           ),
         );
@@ -98,42 +106,63 @@ class _PlayerDetailPageState extends ConsumerState<PlayerDetailPage> {
           );
 
     return ListView(
-      padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
+      padding: EdgeInsets.fromLTRB(
+        16,
+        kToolbarHeight + MediaQuery.paddingOf(context).top + 8,
+        16,
+        24,
+      ),
       children: [
-        Card(
-          clipBehavior: Clip.antiAlias,
-          child: Padding(
-            padding: const EdgeInsets.all(12),
-            child: Row(
-              children: [
-                ClipRRect(
-                  borderRadius: BorderRadius.circular(12),
-                  child: SizedBox(
-                    width: 88,
-                    height: 104,
-                    child: AssetPic(
-                      player.imageAsset,
-                      fit: BoxFit.cover,
-                      alignment: Alignment.topCenter,
-                    ),
-                  ),
-                ),
-                const SizedBox(width: 16),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(player.team.name, style: theme.textTheme.titleLarge),
-                      const SizedBox(height: 8),
-                      Chip(
-                        avatar: const Icon(Icons.sports_esports, size: 18),
-                        label: Text(player.role),
-                        visualDensity: VisualDensity.compact,
+        Align(
+          alignment: Alignment.centerLeft,
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 520),
+            child: Card(
+              clipBehavior: Clip.antiAlias,
+              margin: EdgeInsets.zero,
+              child: Padding(
+                padding: const EdgeInsets.all(12),
+                child: Row(
+                  children: [
+                    ClipRRect(
+                      borderRadius: BorderRadius.circular(6),
+                      child: SizedBox(
+                        width: 88,
+                        height: 104,
+                        child: AssetPic(
+                          player.imageAsset,
+                          fit: BoxFit.cover,
+                          alignment: Alignment.topCenter,
+                        ),
                       ),
-                    ],
-                  ),
+                    ),
+                    const SizedBox(width: 16),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            player.nickname,
+                            style: theme.textTheme.headlineMedium,
+                          ),
+                          Text(
+                            player.team.name,
+                            style: theme.textTheme.titleMedium?.copyWith(
+                              color: theme.colorScheme.onSurfaceVariant,
+                            ),
+                          ),
+                          const SizedBox(height: 8),
+                          Chip(
+                            avatar: _RoleIcon(player.role, size: 18),
+                            label: Text(player.role),
+                            visualDensity: VisualDensity.compact,
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
                 ),
-              ],
+              ),
             ),
           ),
         ),
@@ -495,6 +524,34 @@ class _ChampionIcon extends StatelessWidget {
           ),
         ),
       ),
+    );
+  }
+}
+
+class _RoleIcon extends StatelessWidget {
+  const _RoleIcon(this.role, {this.size = 18});
+
+  final String role;
+  final double size;
+
+  static const _files = {
+    'TOP': 'Top_icon.png',
+    'JUNGLE': 'Jungle_icon.png',
+    'MID': 'Mid_icon.png',
+    'ADC': 'ADC_icon.png',
+    'SUPPORT': 'Support_icon.png',
+  };
+
+  @override
+  Widget build(BuildContext context) {
+    final file = _files[role.toUpperCase()];
+    if (file == null) return Icon(Icons.sports_esports, size: size);
+    return Image.asset(
+      'assets/role_icons/$file',
+      width: size,
+      height: size,
+      errorBuilder: (context, error, stack) =>
+          Icon(Icons.sports_esports, size: size),
     );
   }
 }
