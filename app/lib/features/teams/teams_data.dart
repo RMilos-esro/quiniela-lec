@@ -74,7 +74,7 @@ final rostersProvider = FutureProvider<List<RosterEntry>>((ref) async {
       .from('rosters')
       .select(
         'role, is_starter, players(id, nickname, image_asset), '
-        'teams(id, name, short_name, logo_asset)',
+        'teams(id, name, short_name, logo_asset, color)',
       )
       .eq('split_id', split.id);
 

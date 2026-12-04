@@ -1,10 +1,16 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:flutter/painting.dart';
 import 'package:app/features/schedule/series_model.dart';
 import 'package:app/features/schedule/standings.dart';
 import 'package:app/features/teams/team.dart';
 
-Team team(String name) =>
-    Team(id: name, name: name, shortName: name, logoAsset: '');
+Team team(String name) => Team(
+  id: name,
+  name: name,
+  shortName: name,
+  logoAsset: '',
+  color: const Color(0xFF3A4660),
+);
 
 /// Serie de liga regular ya terminada (por defecto).
 Series series(
