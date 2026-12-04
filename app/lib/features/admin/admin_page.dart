@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../core/supabase/supabase_client.dart';
+import '../../core/config/app_config.dart';
 import '../../core/utils/date_format.dart';
 import '../../core/widgets/asset_image.dart';
 import '../../core/widgets/error_retry.dart';
@@ -50,7 +51,7 @@ class _AdminBody extends ConsumerWidget {
       loading: () => const Center(child: CircularProgressIndicator()),
       error: (error, stack) => ErrorRetry(
         message: 'No se pudieron cargar las series.',
-        onRetry: () => ref.invalidate(seriesProvider),
+        onRetry: () => retryFromSplit(ref),
       ),
       data: (all) {
         final pending = all.where((s) => !s.isFinished).toList();
@@ -213,10 +214,12 @@ class _AdminBody extends ConsumerWidget {
     String okMessage,
   ) async {
     final messenger = ScaffoldMessenger.of(context);
+    final container = ProviderScope.containerOf(context, listen: false);
+    final client = ref.read(supabaseClientProvider);
     try {
-      await ref.read(supabaseClientProvider).rpc(fn, params: params);
-      ref.invalidate(seriesProvider);
-      ref.invalidate(standingsProvider);
+      await client.rpc(fn, params: params);
+      container.invalidate(seriesProvider);
+      container.invalidate(standingsProvider);
       messenger.showSnackBar(SnackBar(content: Text(okMessage)));
     } on PostgrestException catch (e) {
       messenger.showSnackBar(SnackBar(content: Text('Error: ${e.message}')));
@@ -242,6 +245,7 @@ class _ScorePreseasonButtonState extends ConsumerState<_ScorePreseasonButton> {
   Future<void> _score() async {
     setState(() => _busy = true);
     final messenger = ScaffoldMessenger.of(context);
+    final container = ProviderScope.containerOf(context, listen: false);
     try {
       final split = await ref.read(currentSplitProvider.future);
       final roster = await ref.read(rostersProvider.future);
@@ -290,9 +294,10 @@ class _ScorePreseasonButtonState extends ConsumerState<_ScorePreseasonButton> {
               'p_playoffs': selection.playoffIds,
             },
           );
-      ref.invalidate(myPointsProvider);
-      ref.invalidate(globalLeaderboardProvider);
-      ref.invalidate(leagueLeaderboardProvider);
+      container.invalidate(myPointsProvider);
+      container.invalidate(globalLeaderboardProvider);
+      container.invalidate(myGlobalRankProvider);
+      container.invalidate(leagueLeaderboardProvider);
       messenger.showSnackBar(
         const SnackBar(content: Text('Pretemporada puntuada.')),
       );
@@ -356,7 +361,7 @@ class _PreseasonScoreDialogState extends State<_PreseasonScoreDialog> {
   @override
   Widget build(BuildContext context) {
     final validSelection =
-        _playoffs.length == 6 &&
+        _playoffs.length == kPlayoffSlots &&
         _championId != null &&
         _playoffs.contains(_championId);
 
@@ -369,7 +374,7 @@ class _PreseasonScoreDialogState extends State<_PreseasonScoreDialog> {
             crossAxisAlignment: CrossAxisAlignment.start,
             mainAxisSize: MainAxisSize.min,
             children: [
-              Text('Equipos clasificados (${_playoffs.length}/6)'),
+              Text('Equipos clasificados (${_playoffs.length}/$kPlayoffSlots)'),
               for (final team in widget.teams)
                 CheckboxListTile(
                   contentPadding: EdgeInsets.zero,
@@ -380,7 +385,8 @@ class _PreseasonScoreDialogState extends State<_PreseasonScoreDialog> {
                   ),
                   title: Text(team.name),
                   value: _playoffs.contains(team.id),
-                  onChanged: _playoffs.contains(team.id) || _playoffs.length < 6
+                  onChanged: _playoffs.contains(team.id) ||
+                          _playoffs.length < kPlayoffSlots
                       ? (selected) => _toggle(team.id, selected ?? false)
                       : null,
                 ),

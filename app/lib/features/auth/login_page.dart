@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import '../../core/config/app_config.dart';
 import '../../core/widgets/legal_notice.dart';
 import 'auth_service.dart';
 
@@ -64,7 +65,7 @@ class _LoginPageState extends State<LoginPage> {
                   const SizedBox(height: 24),
                   Text('Quiniela LEC', style: theme.textTheme.headlineMedium),
                   const SizedBox(height: 4),
-                  Text('Winter 2027', style: theme.textTheme.titleMedium),
+                  Text(kSeasonLabel, style: theme.textTheme.titleMedium),
                   if (widget.next != null) ...[
                     const SizedBox(height: 16),
                     Text(

@@ -3,64 +3,88 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import '../../core/supabase/db_errors.dart';
 import '../../core/supabase/supabase_client.dart';
 import '../../core/widgets/error_retry.dart';
 import '../../core/widgets/profile_action.dart';
 import 'leagues_data.dart';
 
-class LeaguesPage extends ConsumerWidget {
+class LeaguesPage extends ConsumerStatefulWidget {
   const LeaguesPage({super.key});
 
-  Future<void> _create(BuildContext context, WidgetRef ref) async {
-    final result = await showDialog<(String, String)>(
-      context: context,
-      builder: (ctx) => const _CreateLeagueDialog(),
-    );
-    if (result == null || !context.mounted) return;
+  @override
+  ConsumerState<LeaguesPage> createState() => _LeaguesPageState();
+}
 
-    final messenger = ScaffoldMessenger.of(context);
-    final router = GoRouter.of(context);
+class _LeaguesPageState extends ConsumerState<LeaguesPage> {
+  /// Mientras hay un dialogo abierto o una llamada en curso se ignoran los
+  /// toques (un doble toque creaba dos ligas).
+  bool _busy = false;
+
+  Future<void> _create() async {
+    if (_busy) return;
+    setState(() => _busy = true);
     try {
-      final id = await ref.read(supabaseClientProvider).rpc(
-        'create_league',
-        params: {'p_name': result.$1, 'p_description': result.$2},
+      final result = await showDialog<(String, String)>(
+        context: context,
+        builder: (ctx) => const _CreateLeagueDialog(),
       );
-      ref.invalidate(myLeaguesProvider);
-      router.go('/ligas/$id');
-    } on PostgrestException catch (e) {
-      messenger.showSnackBar(SnackBar(content: Text(e.message)));
+      if (result == null || !mounted) return;
+
+      final messenger = ScaffoldMessenger.of(context);
+      final router = GoRouter.of(context);
+      final container = ProviderScope.containerOf(context, listen: false);
+      final client = ref.read(supabaseClientProvider);
+      try {
+        final id = await client.rpc(
+          'create_league',
+          params: {'p_name': result.$1, 'p_description': result.$2},
+        );
+        container.invalidate(myLeaguesProvider);
+        if (mounted) router.go('/ligas/$id');
+      } on PostgrestException catch (e) {
+        messenger.showSnackBar(SnackBar(content: Text(e.message)));
+      }
+    } finally {
+      if (mounted) setState(() => _busy = false);
     }
   }
 
-  Future<void> _join(BuildContext context, WidgetRef ref) async {
-    final code = await showDialog<String>(
-      context: context,
-      builder: (ctx) => const _JoinDialog(),
-    );
-    if (code == null || !context.mounted) return;
-
-    final messenger = ScaffoldMessenger.of(context);
-    final router = GoRouter.of(context);
+  Future<void> _join() async {
+    if (_busy) return;
+    setState(() => _busy = true);
     try {
-      final id = await ref.read(supabaseClientProvider).rpc(
-        'join_league',
-        params: {'p_code': code},
+      final code = await showDialog<String>(
+        context: context,
+        builder: (ctx) => const _JoinDialog(),
       );
-      ref.invalidate(myLeaguesProvider);
-      router.go('/ligas/$id');
-    } on PostgrestException catch (e) {
-      messenger.showSnackBar(
-        SnackBar(
-          content: Text(
-            e.message.contains('codigo') ? 'Código no válido.' : e.message,
-          ),
-        ),
-      );
+      if (code == null || !mounted) return;
+
+      final messenger = ScaffoldMessenger.of(context);
+      final router = GoRouter.of(context);
+      final container = ProviderScope.containerOf(context, listen: false);
+      final client = ref.read(supabaseClientProvider);
+      try {
+        // join_league devuelve null si el codigo no existe (no lanza error).
+        final id = await client.rpc('join_league', params: {'p_code': code});
+        if (id == null) {
+          messenger.showSnackBar(
+            const SnackBar(content: Text('Código no válido.')),
+          );
+          return;
+        }
+        container.invalidate(myLeaguesProvider);
+        if (mounted) router.go('/ligas/$id');
+      } on PostgrestException catch (e) {
+        messenger.showSnackBar(SnackBar(content: Text(joinErrorMessage(e))));
+      }
+    } finally {
+      if (mounted) setState(() => _busy = false);
     }
   }
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  Widget build(BuildContext context) {
     final leagues = ref.watch(myLeaguesProvider);
 
     return Scaffold(
@@ -87,7 +111,7 @@ class LeaguesPage extends ConsumerWidget {
                 children: [
                   Expanded(
                     child: FilledButton.icon(
-                      onPressed: () => _create(context, ref),
+                      onPressed: _busy ? null : _create,
                       icon: const Icon(Icons.add),
                       label: const Text('Crear liga'),
                     ),
@@ -95,7 +119,7 @@ class LeaguesPage extends ConsumerWidget {
                   const SizedBox(width: 12),
                   Expanded(
                     child: OutlinedButton.icon(
-                      onPressed: () => _join(context, ref),
+                      onPressed: _busy ? null : _join,
                       icon: const Icon(Icons.login),
                       label: const Text('Unirme'),
                     ),
@@ -120,7 +144,9 @@ class LeaguesPage extends ConsumerWidget {
                     child: ListTile(
                       leading: const Icon(Icons.groups),
                       title: Text(l.name),
-                      subtitle: Text(l.description ?? 'Código: ${l.inviteCode}'),
+                      subtitle: Text(
+                        l.description ?? 'Código: ${l.inviteCode}',
+                      ),
                       trailing: const Icon(Icons.chevron_right),
                       onTap: () => context.go('/ligas/${l.id}'),
                     ),
@@ -182,10 +208,10 @@ class _CreateLeagueDialogState extends State<_CreateLeagueDialog> {
         ),
         FilledButton(
           onPressed: valid
-              ? () => Navigator.pop(
-                    context,
-                    (_name.text.trim(), _description.text.trim()),
-                  )
+              ? () => Navigator.pop(context, (
+                  _name.text.trim(),
+                  _description.text.trim(),
+                ))
               : null,
           child: const Text('Crear'),
         ),
@@ -228,7 +254,9 @@ class _JoinDialogState extends State<_JoinDialog> {
           child: const Text('Cancelar'),
         ),
         FilledButton(
-          onPressed: valid ? () => Navigator.pop(context, _code.text.trim()) : null,
+          onPressed: valid
+              ? () => Navigator.pop(context, _code.text.trim())
+              : null,
           child: const Text('Unirme'),
         ),
       ],

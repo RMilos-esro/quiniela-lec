@@ -24,7 +24,7 @@ class SchedulePage extends ConsumerWidget {
         loading: () => const Center(child: CircularProgressIndicator()),
         error: (error, stack) => ErrorRetry(
           message: 'No se pudo cargar el calendario.',
-          onRetry: () => ref.invalidate(seriesProvider),
+          onRetry: () => retryFromSplit(ref),
         ),
         data: (all) {
           if (all.isEmpty) {

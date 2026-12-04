@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+export '../utils/retry.dart';
+
 class ErrorRetry extends StatelessWidget {
   const ErrorRetry({super.key, required this.message, required this.onRetry});
 

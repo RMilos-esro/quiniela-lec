@@ -33,7 +33,10 @@ class PredictionList extends ConsumerWidget {
     if (series.hasError || preds.hasError || rules.hasError) {
       return ErrorRetry(
         message: 'No se pudo cargar la quiniela.',
-        onRetry: () => refreshPredictionData(ref),
+        onRetry: () {
+          retryFromSplit(ref);
+          refreshPredictionData(ref);
+        },
       );
     }
     if (!series.hasValue || !preds.hasValue || !rules.hasValue) {
@@ -69,7 +72,13 @@ class PredictionList extends ConsumerWidget {
         items.add(
           Padding(
             padding: const EdgeInsets.only(top: 16, bottom: 8),
-            child: Text(round, style: Theme.of(context).textTheme.titleMedium),
+            child: Text(
+              round.toUpperCase(),
+              style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                color: Theme.of(context).colorScheme.onSurfaceVariant,
+                letterSpacing: 1.5,
+              ),
+            ),
           ),
         );
         lastRound = round;

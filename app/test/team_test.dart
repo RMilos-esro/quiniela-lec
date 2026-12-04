@@ -1,6 +1,6 @@
 import 'package:flutter/painting.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:app/features/teams/teams_data.dart';
+import 'package:app/features/teams/team.dart';
 
 void main() {
   group('Team.fromJson', () {

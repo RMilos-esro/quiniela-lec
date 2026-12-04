@@ -6,7 +6,9 @@ import 'package:go_router/go_router.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../core/supabase/supabase_client.dart';
+import '../../core/utils/ticker.dart';
 import '../../core/widgets/error_retry.dart';
+import '../../core/widgets/keep_alive.dart';
 import '../predictions/prediction_list.dart';
 import '../ranking/leaderboard_card.dart';
 import '../schedule/schedule_data.dart';
@@ -59,13 +61,14 @@ class LeagueDetailPage extends ConsumerWidget {
 
     final messenger = ScaffoldMessenger.of(context);
     final router = GoRouter.of(context);
+    final container = ProviderScope.containerOf(context, listen: false);
     try {
       await supabase.rpc(
         isDelete ? 'delete_league' : 'leave_league',
         params: {'p_league': league.id},
       );
-      ref.invalidate(myLeaguesProvider);
-      router.go('/ligas');
+      container.invalidate(myLeaguesProvider);
+      if (context.mounted) router.go('/ligas');
     } on PostgrestException catch (e) {
       messenger.showSnackBar(SnackBar(content: Text(e.message)));
     }
@@ -130,7 +133,7 @@ class LeagueDetailPage extends ConsumerWidget {
             body: TabBarView(
               children: [
                 _RankingTab(league: league),
-                const PredictionList(header: [_PredictHint()]),
+                const KeepAliveTab(child: PredictionList(header: [_PredictHint()])),
                 _PicksTab(leagueId: league.id),
               ],
             ),
@@ -171,7 +174,7 @@ class _RankingTab extends ConsumerWidget {
             ),
             error: (error, stack) => ErrorRetry(
               message: 'No se pudo cargar el ranking.',
-              onRetry: () => ref.invalidate(leagueLeaderboardProvider(league.id)),
+              onRetry: () => retryFromSplit(ref),
             ),
             data: (rows) => LeaderboardCard(rows: rows, meId: me),
           ),
@@ -287,7 +290,10 @@ class _PicksTab extends ConsumerWidget {
     if (series.hasError || picks.hasError || board.hasError) {
       return ErrorRetry(
         message: 'No se pudieron cargar las predicciones.',
-        onRetry: refresh,
+        onRetry: () {
+          retryFromSplit(ref);
+          refresh();
+        },
       );
     }
     if (!series.hasValue || !picks.hasValue || !board.hasValue) {
@@ -349,6 +355,7 @@ class _PreseasonSection extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final split = ref.watch(currentSplitProvider);
     final pre = ref.watch(leaguePreseasonProvider(leagueId));
+    ref.watch(tickProvider); // 'closed' se recalcula solo al llegar la hora
 
     final closed = split.when(
       data: (s) => !DateTime.now().isBefore(s.startsAt),
@@ -372,10 +379,20 @@ class _PreseasonSection extends ConsumerWidget {
               : 'Se revelan al cerrar la pretemporada',
         ),
         children: [
-          if (closed && rows.isEmpty)
+          if (closed && pre.hasValue && rows.isEmpty)
             const ListTile(
               dense: true,
               title: Text('Nadie ha guardado su pretemporada.'),
+            ),
+          if (closed && pre.hasError)
+            ListTile(
+              dense: true,
+              title: const Text('No se pudo cargar la pretemporada.'),
+              trailing: TextButton(
+                onPressed: () =>
+                    ref.invalidate(leaguePreseasonProvider(leagueId)),
+                child: const Text('Reintentar'),
+              ),
             ),
           for (final r in rows)
             ListTile(

@@ -1,2 +1,8 @@
 /api_grid.txt
 /2026_LoL_esports_match_data_from_OraclesElixir.csv
+
+# Claves de Supabase y configuracion local (--dart-define-from-file)
+/app/env*.json
+/app/.env*
+/app/dart_defines*.json
+/app/secrets*.json

@@ -1,20 +1,26 @@
+import 'dart:async';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/supabase/supabase_client.dart';
 
 /// Id del usuario con sesion (o null). Los datos personales dependen de este
 /// proveedor para refrescarse al cambiar de cuenta.
-final authUserIdProvider = StreamProvider<String?>((ref) async* {
+final authUserIdProvider = StreamProvider<String?>((ref) {
   final auth = ref.watch(supabaseClientProvider).auth;
-  String? last = auth.currentUser?.id;
-  yield last;
-  await for (final event in auth.onAuthStateChange) {
-    final id = event.session?.user.id;
-    if (id != last) {
-      last = id;
-      yield id;
-    }
-  }
+  final controller = StreamController<String?>();
+  controller.add(auth.currentUser?.id);
+  final sub = auth.onAuthStateChange.listen(
+    (event) => controller.add(event.session?.user.id),
+    onError: controller.addError,
+  );
+  // Al desechar el proveedor se corta la suscripcion de inmediato (con un
+  // `await for` dentro de un async* seguia viva hasta el siguiente evento).
+  ref.onDispose(() {
+    sub.cancel();
+    controller.close();
+  });
+  return controller.stream.distinct();
 });
 
 /// Si el usuario actual es administrador (columna profiles.is_admin).

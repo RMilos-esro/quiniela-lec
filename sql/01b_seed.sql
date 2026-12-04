@@ -1,5 +1,13 @@
 begin;
 
+-- Proteccion: este seed no es idempotente; ejecutarlo dos veces duplicaria
+-- equipos y jugadores y rompe los subselects. Si ya hay datos, se aborta.
+do $$ begin
+  if exists (select 1 from public.teams) then
+    raise exception 'El seed ya esta aplicado (public.teams no esta vacia)';
+  end if;
+end $$;
+
 -- Fnatic
 insert into teams (name, short_name, logo_asset) values ('Fnatic', 'FNC', 'equipos/Fnatic/logo.png');
 insert into players (nickname, image_asset) values ('Doggo', 'equipos/Fnatic/adc_doggo.png');

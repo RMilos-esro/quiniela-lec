@@ -40,7 +40,7 @@ class _PlayerDetailPageState extends ConsumerState<PlayerDetailPage> {
         appBar: AppBar(),
         body: ErrorRetry(
           message: 'No se pudo cargar el jugador.',
-          onRetry: () => ref.invalidate(rostersProvider),
+          onRetry: () => retryFromSplit(ref),
         ),
       ),
       data: (entries) {
@@ -194,7 +194,7 @@ class _PlayerDetailPageState extends ConsumerState<PlayerDetailPage> {
                     for (final season in seasons)
                       DropdownMenuItem(
                         value: season.competition,
-                        child: Text(season.competition),
+                        child: Text(competitionLabel(season.competition)),
                       ),
                   ],
                   onChanged: (competition) =>
@@ -203,7 +203,7 @@ class _PlayerDetailPageState extends ConsumerState<PlayerDetailPage> {
             ],
           ),
           Text(
-            selected!.competition,
+            competitionLabel(selected!.competition),
             style: theme.textTheme.labelLarge?.copyWith(
               color: theme.colorScheme.primary,
             ),

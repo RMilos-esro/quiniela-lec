@@ -26,7 +26,7 @@ class TeamsPage extends ConsumerWidget {
           message: kDebugMode
               ? 'No se pudieron cargar los equipos.\n$error'
               : 'No se pudieron cargar los equipos.',
-          onRetry: () => ref.invalidate(rostersProvider),
+          onRetry: () => retryFromSplit(ref),
         ),
         data: (list) {
           if (list.isEmpty) {
