@@ -21,7 +21,7 @@ final seriesProvider = FutureProvider<List<Series>>((ref) async {
         'score_a, score_b, team_a_id, team_b_id',
       )
       .eq('split_id', split.id)
-      .order('scheduled_at');
+      .order('scheduled_at', ascending: true);
   return [for (final r in rows) Series.fromJson(r)];
 });
 

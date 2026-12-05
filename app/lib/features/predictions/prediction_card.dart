@@ -282,8 +282,8 @@ class _Choice extends StatelessWidget {
             ? c.withValues(alpha: 0.18)
             : scheme.surfaceContainerHigh,
         clipBehavior: Clip.antiAlias,
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(6),
+        shape: AppTheme.cut(
+          10,
           side: BorderSide(
             color: selected ? c : scheme.outlineVariant,
             width: selected ? 2 : 1,

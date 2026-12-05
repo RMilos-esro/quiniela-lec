@@ -1,4 +1,42 @@
 fecha,hora,equipo_a,equipo_b,ronda,fase,bo
-2027-01-15,18:00,FNC,G2,Semana 1 (EJEMPLO),regular,3
-2027-01-15,19:00,KC,VIT,Semana 1 (EJEMPLO),regular,3
-2027-02-20,18:00,,,Playoffs · Ronda 1 (EJEMPLO),playoffs,5
+2027-01-15,17:00,Team Vitality,GIANTX,Semana 1,regular,3
+2027-01-15,19:15,Movistar KOI,Karmine Corp,Semana 1,regular,3
+2027-01-16,17:00,Shifters,Natus Vincere,Semana 1,regular,3
+2027-01-16,19:15,G2 Esports,Team Heretics,Semana 1,regular,3
+2027-01-17,17:00,GIANTX,SK Gaming,Semana 1,regular,3
+2027-01-17,19:15,Karmine Corp,Fnatic,Semana 1,regular,3
+2027-01-18,17:00,Team Heretics,Shifters,Semana 1,regular,3
+2027-01-18,19:15,Fnatic,Movistar KOI,Semana 1,regular,3
+2027-01-21,17:00,Shifters,SK Gaming,Semana 2,regular,3
+2027-01-21,19:15,Natus Vincere,GIANTX,Semana 2,regular,3
+2027-01-22,17:00,Team Vitality,Fnatic,Semana 2,regular,3
+2027-01-22,19:15,SK Gaming,Karmine Corp,Semana 2,regular,3
+2027-01-23,17:00,GIANTX,G2 Esports,Semana 2,regular,3
+2027-01-23,19:15,Team Heretics,Movistar KOI,Semana 2,regular,3
+2027-01-24,14:00,SK Gaming,Natus Vincere,Semana 2,regular,3
+2027-01-24,16:15,Fnatic,Shifters,Semana 2,regular,3
+2027-01-24,18:30,Movistar KOI,Team Vitality,Semana 2,regular,3
+2027-01-25,17:00,G2 Esports,Shifters,Semana 2,regular,3
+2027-01-25,19:15,Karmine Corp,Team Heretics,Semana 2,regular,3
+2027-01-28,17:00,Team Vitality,G2 Esports,Semana 3,regular,3
+2027-01-28,19:15,Fnatic,Team Heretics,Semana 3,regular,3
+2027-01-29,17:00,Shifters,Team Vitality,Semana 3,regular,3
+2027-01-29,19:15,GIANTX,Movistar KOI,Semana 3,regular,3
+2027-01-30,17:00,SK Gaming,Fnatic,Semana 3,regular,3
+2027-01-30,19:15,Natus Vincere,Karmine Corp,Semana 3,regular,3
+2027-01-31,14:00,GIANTX,Shifters,Semana 3,regular,3
+2027-01-31,16:15,Movistar KOI,Natus Vincere,Semana 3,regular,3
+2027-01-31,18:30,G2 Esports,Fnatic,Semana 3,regular,3
+2027-02-01,17:00,Team Heretics,SK Gaming,Semana 3,regular,3
+2027-02-01,19:15,Karmine Corp,GIANTX,Semana 3,regular,3
+2027-02-04,17:00,SK Gaming,Movistar KOI,Semana 4,regular,3
+2027-02-04,19:15,Fnatic,Natus Vincere,Semana 4,regular,3
+2027-02-05,17:00,Team Vitality,Team Heretics,Semana 4,regular,3
+2027-02-05,19:15,G2 Esports,SK Gaming,Semana 4,regular,3
+2027-02-06,17:00,Shifters,Movistar KOI,Semana 4,regular,3
+2027-02-06,19:15,Team Heretics,GIANTX,Semana 4,regular,3
+2027-02-07,14:00,SK Gaming,Team Vitality,Semana 4,regular,3
+2027-02-07,16:15,GIANTX,Fnatic,Semana 4,regular,3
+2027-02-07,18:30,Movistar KOI,G2 Esports,Semana 4,regular,3
+2027-02-08,17:00,Karmine Corp,Shifters,Semana 4,regular,3
+2027-02-08,19:15,Natus Vincere,Team Heretics,Semana 4,regular,3

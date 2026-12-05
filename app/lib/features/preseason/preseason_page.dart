@@ -358,19 +358,23 @@ class _TeamTile extends StatelessWidget {
           onTap: enabled ? onTap : null,
           child: Stack(
             children: [
-              Padding(
-                padding: const EdgeInsets.all(8),
-                child: Column(
-                  children: [
-                    Expanded(child: AssetPic(team.logoAsset)),
-                    const SizedBox(height: 6),
-                    Text(
-                      team.shortName,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: Theme.of(context).textTheme.titleMedium,
-                    ),
-                  ],
+              Positioned.fill(
+                child: Padding(
+                  padding: const EdgeInsets.all(8),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.center,
+                    children: [
+                      Expanded(child: AssetPic(team.logoAsset)),
+                      const SizedBox(height: 6),
+                      Text(
+                        team.shortName,
+                        textAlign: TextAlign.center,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: Theme.of(context).textTheme.titleMedium,
+                      ),
+                    ],
+                  ),
                 ),
               ),
               if (selected)
