@@ -14,6 +14,8 @@ import '../leagues/leagues_data.dart';
 import '../predictions/predictions_data.dart';
 import '../teams/teams_data.dart';
 import 'schedule_data.dart';
+import '../../core/config/app_config.dart';
+import '../../core/widgets/hud.dart';
 
 /// Pestana Inicio: proximo partido, mi estado, proximas series, ultimos
 /// resultados y clasificacion.
@@ -41,10 +43,7 @@ class HomePage extends ConsumerWidget {
         );
 
     return Scaffold(
-      appBar: AppBar(
-        title: const Text('Inicio'),
-        actions: const [ProfileAction()],
-      ),
+      appBar: AppBar(actions: const [ProfileAction()]),
       body: seriesAsync.when(
         loading: () => const Center(child: CircularProgressIndicator()),
         error: (error, stack) => ErrorRetry(
@@ -56,7 +55,7 @@ class HomePage extends ConsumerWidget {
           final hero = pending
               .where((s) => s.teamAId != null && s.teamBId != null)
               .firstOrNull;
-          final next = pending.where((s) => s.id != hero?.id).take(6).toList();
+          final next = pending.where((s) => s.id != hero?.id).take(7).toList();
           final results = all
               .where((s) => s.isFinished)
               .toList()
@@ -77,6 +76,10 @@ class HomePage extends ConsumerWidget {
               physics: const AlwaysScrollableScrollPhysics(),
               padding: const EdgeInsets.all(16),
               children: [
+                const ScreenHeadline(
+                  kicker: 'LEC · $kSeasonLabel',
+                  title: 'Inicio',
+                ),
                 if (all.isEmpty)
                   const Card(
                     child: Padding(
@@ -89,13 +92,20 @@ class HomePage extends ConsumerWidget {
                   )
                 else ...[
                   if (hero != null)
-                    _NextSeriesHero(
-                      series: hero,
-                      teams: teams,
-                      prediction: preds[hero.id],
+                    FadeSlideIn(
+                      child: HudCorners(
+                        child: _NextSeriesHero(
+                          series: hero,
+                          teams: teams,
+                          prediction: preds[hero.id],
+                        ),
+                      ),
                     ),
                   const SizedBox(height: 8),
-                  const _StatusStrip(),
+                  const FadeSlideIn(
+                    delay: Duration(milliseconds: 80),
+                    child: _StatusStrip(),
+                  ),
                   if (pending.isEmpty)
                     const Padding(
                       padding: EdgeInsets.only(top: 16),
@@ -159,19 +169,7 @@ class _SectionTitle extends StatelessWidget {
   final String text;
 
   @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    return Padding(
-      padding: const EdgeInsets.only(top: 24, bottom: 8),
-      child: Text(
-        text.toUpperCase(),
-        style: theme.textTheme.titleMedium?.copyWith(
-          color: theme.colorScheme.onSurfaceVariant,
-          letterSpacing: 1.5,
-        ),
-      ),
-    );
-  }
+  Widget build(BuildContext context) => HudTitle(text);
 }
 
 // ---------------------------------------------------------------- Hero

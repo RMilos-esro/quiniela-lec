@@ -14,6 +14,18 @@ abstract final class AppTheme {
   static const _bg = Color(0xFF0B0F17);
   static const _radius = BorderRadius.all(Radius.circular(6));
 
+  /// Rectángulo con dos esquinas cortadas (arriba-derecha y abajo-izquierda).
+  static BeveledRectangleBorder cut(
+    double r, {
+    BorderSide side = BorderSide.none,
+  }) => BeveledRectangleBorder(
+    borderRadius: BorderRadius.only(
+      topRight: Radius.circular(r),
+      bottomLeft: Radius.circular(r),
+    ),
+    side: side,
+  );
+
   static final ThemeData dark = _build();
 
   static ThemeData _build() {
@@ -55,11 +67,16 @@ abstract final class AppTheme {
     );
 
     final buttonText = display(text.titleMedium?.copyWith(fontSize: 16));
-    final buttonShape = RoundedRectangleBorder(borderRadius: _radius);
+    final buttonShape = cut(8);
 
     return base.copyWith(
       scaffoldBackgroundColor: _bg,
       textTheme: text,
+      pageTransitionsTheme: PageTransitionsTheme(
+        builders: {
+          for (final p in TargetPlatform.values) p: const _KineticTransitions(),
+        },
+      ),
       appBarTheme: AppBarTheme(
         backgroundColor: _bg,
         surfaceTintColor: Colors.transparent,
@@ -70,10 +87,8 @@ abstract final class AppTheme {
         color: scheme.surfaceContainer,
         surfaceTintColor: Colors.transparent,
         elevation: 0,
-        shape: RoundedRectangleBorder(
-          borderRadius: _radius,
-          side: BorderSide(color: scheme.outlineVariant),
-        ),
+        clipBehavior: Clip.antiAlias,
+        shape: cut(14, side: BorderSide(color: scheme.outlineVariant)),
       ),
       dialogTheme: DialogThemeData(
         backgroundColor: scheme.surfaceContainerHigh,
@@ -106,6 +121,33 @@ abstract final class AppTheme {
         labelTextStyle: WidgetStatePropertyAll(
           display(text.labelMedium?.copyWith(fontSize: 13)),
         ),
+      ),
+    );
+  }
+}
+
+/// Entrada lateral corta con fundido (200-300 ms). Sin animar si el sistema
+/// pide reducir movimiento.
+class _KineticTransitions extends PageTransitionsBuilder {
+  const _KineticTransitions();
+
+  @override
+  Widget buildTransitions<T>(
+    PageRoute<T> route,
+    BuildContext context,
+    Animation<double> animation,
+    Animation<double> secondaryAnimation,
+    Widget child,
+  ) {
+    if (MediaQuery.disableAnimationsOf(context)) return child;
+    final curved = animation.drive(CurveTween(curve: Curves.easeOutCubic));
+    return FadeTransition(
+      opacity: curved,
+      child: SlideTransition(
+        position: curved.drive(
+          Tween(begin: const Offset(0.05, 0), end: Offset.zero),
+        ),
+        child: child,
       ),
     );
   }
