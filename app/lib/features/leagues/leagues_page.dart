@@ -111,26 +111,28 @@ class _LeaguesPageState extends ConsumerState<LeaguesPage> {
                 title: 'Ligas',
               ),
               const SizedBox(height: 8),
-              Row(
-                children: [
-                  Expanded(
-                    child: FilledButton.icon(
-                      onPressed: _busy ? null : _create,
-                      icon: const Icon(Icons.add),
-                      label: const Text('Crear liga'),
+              if (list.isEmpty) ...[
+                Row(
+                  children: [
+                    Expanded(
+                      child: FilledButton.icon(
+                        onPressed: _busy ? null : _create,
+                        icon: const Icon(Icons.add),
+                        label: const Text('Crear liga'),
+                      ),
                     ),
-                  ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: OutlinedButton.icon(
-                      onPressed: _busy ? null : _join,
-                      icon: const Icon(Icons.login),
-                      label: const Text('Unirme'),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: OutlinedButton.icon(
+                        onPressed: _busy ? null : _join,
+                        icon: const Icon(Icons.login),
+                        label: const Text('Unirme'),
+                      ),
                     ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 16),
+                  ],
+                ),
+                const SizedBox(height: 16),
+              ],
               if (list.isEmpty)
                 const Card(
                   child: Padding(
