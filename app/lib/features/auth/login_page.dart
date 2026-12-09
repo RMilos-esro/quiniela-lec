@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../core/config/app_config.dart';
+import '../../core/widgets/hud.dart';
 import '../../core/widgets/legal_notice.dart';
 import 'auth_service.dart';
 
@@ -46,61 +47,91 @@ class _LoginPageState extends State<LoginPage> {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
 
     return Scaffold(
-      body: Center(
-        child: SingleChildScrollView(
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 400),
-            child: Padding(
-              padding: const EdgeInsets.all(24),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Icon(
-                    Icons.emoji_events,
-                    size: 96,
-                    color: theme.colorScheme.primary,
+      body: DecoratedBox(
+        decoration: BoxDecoration(
+          gradient: LinearGradient(
+            begin: Alignment.topLeft,
+            end: Alignment.bottomRight,
+            colors: [
+              scheme.primary.withValues(alpha: 0.28),
+              scheme.surface,
+              const Color(0xFF7B3FE4).withValues(alpha: 0.22),
+            ],
+            stops: const [0, 0.55, 1],
+          ),
+        ),
+        child: SafeArea(
+          child: Column(
+            children: [
+              Expanded(
+                child: Center(
+                  child: SingleChildScrollView(
+                    padding: const EdgeInsets.all(24),
+                    child: ConstrainedBox(
+                      constraints: const BoxConstraints(maxWidth: 400),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          const ScreenHeadline(
+                            kicker: 'LEC · $kSeasonLabel',
+                            title: 'Quiniela',
+                          ),
+                          Text(
+                            'Predice. Compite. Presume.',
+                            style: theme.textTheme.titleLarge?.copyWith(
+                              color: scheme.onSurfaceVariant,
+                            ),
+                          ),
+                          if (widget.next != null) ...[
+                            const SizedBox(height: 16),
+                            Text(
+                              'Inicia sesión para unirte a la liga a la que '
+                              'te han invitado.',
+                              style: theme.textTheme.bodyMedium,
+                            ),
+                          ],
+                          const SizedBox(height: 32),
+                          SizedBox(
+                            width: double.infinity,
+                            child: FilledButton.icon(
+                              onPressed: _loading ? null : _signIn,
+                              icon: _loading
+                                  ? const SizedBox.square(
+                                      dimension: 18,
+                                      child: CircularProgressIndicator(
+                                        strokeWidth: 2,
+                                      ),
+                                    )
+                                  : const Icon(Icons.login),
+                              label: Text(
+                                _loading
+                                    ? 'Conectando...'
+                                    : 'Continuar con Google',
+                              ),
+                            ),
+                          ),
+                          if (_error != null) ...[
+                            const SizedBox(height: 12),
+                            Text(
+                              _error!,
+                              style: TextStyle(color: scheme.error),
+                            ),
+                          ],
+                        ],
+                      ),
+                    ),
                   ),
-                  const SizedBox(height: 24),
-                  Text('Quiniela LEC', style: theme.textTheme.headlineMedium),
-                  const SizedBox(height: 4),
-                  Text(kSeasonLabel, style: theme.textTheme.titleMedium),
-                  if (widget.next != null) ...[
-                    const SizedBox(height: 16),
-                    Text(
-                      'Inicia sesión para unirte a la liga a la que te han '
-                      'invitado.',
-                      textAlign: TextAlign.center,
-                      style: theme.textTheme.bodyMedium,
-                    ),
-                  ],
-                  const SizedBox(height: 32),
-                  FilledButton.icon(
-                    onPressed: _loading ? null : _signIn,
-                    icon: _loading
-                        ? const SizedBox.square(
-                            dimension: 18,
-                            child: CircularProgressIndicator(strokeWidth: 2),
-                          )
-                        : const Icon(Icons.login),
-                    label: Text(
-                      _loading ? 'Conectando...' : 'Continuar con Google',
-                    ),
-                  ),
-                  if (_error != null) ...[
-                    const SizedBox(height: 12),
-                    Text(
-                      _error!,
-                      textAlign: TextAlign.center,
-                      style: TextStyle(color: theme.colorScheme.error),
-                    ),
-                  ],
-                  const SizedBox(height: 32),
-                  const LegalNotice(),
-                ],
+                ),
               ),
-            ),
+              const Padding(
+                padding: EdgeInsets.fromLTRB(24, 0, 24, 16),
+                child: LegalNotice(),
+              ),
+            ],
           ),
         ),
       ),

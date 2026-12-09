@@ -7,6 +7,9 @@ import '../../core/widgets/error_retry.dart';
 import '../../core/widgets/profile_action.dart';
 import 'teams_data.dart';
 import '../../core/widgets/team_backdrop.dart';
+import '../../core/utils/date_format.dart';
+import '../../core/widgets/hud.dart';
+import '../schedule/schedule_data.dart';
 
 const _playersGrid = SliverGridDelegateWithMaxCrossAxisExtent(
   maxCrossAxisExtent: 220,
@@ -64,7 +67,9 @@ class TeamDetailPage extends ConsumerWidget {
                     height: kToolbarHeight + MediaQuery.paddingOf(context).top,
                   ),
                 ),
-                SliverToBoxAdapter(child: _TeamHeader(team: team)),
+                SliverToBoxAdapter(
+                  child: FadeSlideIn(child: _TeamHeader(team: team)),
+                ),
                 ..._playerSection(context, 'Titulares', starters),
                 if (subs.isNotEmpty)
                   ..._playerSection(context, 'Suplentes', subs),
@@ -84,10 +89,10 @@ List<Widget> _playerSection(
   List<RosterEntry> players,
 ) {
   return [
-    SliverPadding(
-      padding: const EdgeInsets.fromLTRB(16, 24, 16, 8),
-      sliver: SliverToBoxAdapter(
-        child: Text(title, style: Theme.of(context).textTheme.titleLarge),
+    SliverToBoxAdapter(
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 16),
+        child: HudTitle(title),
       ),
     ),
     SliverPadding(
@@ -95,40 +100,117 @@ List<Widget> _playerSection(
       sliver: SliverGrid.builder(
         gridDelegate: _playersGrid,
         itemCount: players.length,
-        itemBuilder: (context, i) => _PlayerCard(entry: players[i]),
+        itemBuilder: (context, i) => FadeSlideIn(
+          delay: Duration(milliseconds: 50 * i),
+          child: _PlayerCard(entry: players[i]),
+        ),
       ),
     ),
   ];
 }
 
-class _TeamHeader extends StatelessWidget {
+class _TeamHeader extends ConsumerWidget {
   const _TeamHeader({required this.team});
 
   final Team team;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final theme = Theme.of(context);
+    final muted = theme.colorScheme.onSurfaceVariant;
+    final teams = ref.watch(teamsByIdProvider);
+
+    final rows = ref.watch(standingsProvider).value ?? const <StandingRow>[];
+    final i = rows.indexWhere((r) => r.team.id == team.id);
+    final row = i < 0 ? null : rows[i];
+    // Sin series jugadas la posición es solo orden alfabético: no se muestra.
+    final played = row != null && row.seriesW + row.seriesL > 0;
+
+    final series = ref.watch(seriesProvider).value ?? const <Series>[];
+    final next = series
+        .where(
+          (s) =>
+              !s.isFinished &&
+              s.teamAId != null &&
+              s.teamBId != null &&
+              (s.teamAId == team.id || s.teamBId == team.id),
+        )
+        .firstOrNull;
+    final opp = next == null
+        ? null
+        : teams[next.teamAId == team.id ? next.teamBId : next.teamAId];
+
     return Padding(
       padding: const EdgeInsets.all(16),
-      child: Row(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          SizedBox(width: 72, height: 72, child: AssetPic(team.logoAsset)),
-          const SizedBox(width: 16),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(team.name, style: theme.textTheme.headlineSmall),
-                Text(
-                  team.shortName,
-                  style: theme.textTheme.titleMedium?.copyWith(
-                    color: theme.colorScheme.onSurfaceVariant,
+          Row(
+            children: [
+              SizedBox(width: 96, height: 96, child: AssetPic(team.logoAsset)),
+              const SizedBox(width: 16),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    if (played)
+                      Text(
+                        '/ #${i + 1} · ${row.seriesW}-${row.seriesL}',
+                        style: theme.textTheme.labelMedium?.copyWith(
+                          color: theme.colorScheme.primary,
+                          letterSpacing: 2,
+                        ),
+                      ),
+                    Text(
+                      team.name.toUpperCase(),
+                      style: theme.textTheme.displaySmall?.copyWith(
+                        height: 1.05,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+          if (next != null && opp != null) ...[
+            const SizedBox(height: 12),
+            Card(
+              margin: EdgeInsets.zero,
+              child: InkWell(
+                onTap: () => context.go('/quiniela'),
+                child: Padding(
+                  padding: const EdgeInsets.all(12),
+                  child: Row(
+                    children: [
+                      Text(
+                        'PRÓXIMO',
+                        style: theme.textTheme.labelSmall?.copyWith(
+                          color: muted,
+                          letterSpacing: 1,
+                        ),
+                      ),
+                      const SizedBox(width: 10),
+                      SizedBox(
+                        width: 24,
+                        height: 24,
+                        child: AssetPic(opp.logoAsset),
+                      ),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: Text(
+                          'vs ${opp.shortName} · '
+                          '${formatDateTimeEs(next.scheduledAt)}',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: theme.textTheme.titleMedium,
+                        ),
+                      ),
+                    ],
                   ),
                 ),
-              ],
+              ),
             ),
-          ),
+          ],
         ],
       ),
     );

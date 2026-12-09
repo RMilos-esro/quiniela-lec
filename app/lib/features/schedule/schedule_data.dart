@@ -25,6 +25,12 @@ final seriesProvider = FutureProvider<List<Series>>((ref) async {
   return [for (final r in rows) Series.fromJson(r)];
 });
 
+/// Hora de cierre de las predicciones de cada serie (ver computeSeriesLocks).
+final seriesLocksProvider = Provider<Map<String, DateTime>>(
+  (ref) =>
+      computeSeriesLocks(ref.watch(seriesProvider).value ?? const <Series>[]),
+);
+
 /// Equipos indexados por id, para resolver los dos lados de cada serie.
 final teamsByIdProvider = Provider<Map<String, Team>>((ref) {
   return ref

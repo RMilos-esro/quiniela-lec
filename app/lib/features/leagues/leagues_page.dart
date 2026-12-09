@@ -8,6 +8,8 @@ import '../../core/supabase/supabase_client.dart';
 import '../../core/widgets/error_retry.dart';
 import '../../core/widgets/profile_action.dart';
 import 'leagues_data.dart';
+import '../../core/config/app_config.dart';
+import '../../core/widgets/hud.dart';
 
 class LeaguesPage extends ConsumerStatefulWidget {
   const LeaguesPage({super.key});
@@ -88,10 +90,7 @@ class _LeaguesPageState extends ConsumerState<LeaguesPage> {
     final leagues = ref.watch(myLeaguesProvider);
 
     return Scaffold(
-      appBar: AppBar(
-        title: const Text('Ligas'),
-        actions: const [ProfileAction()],
-      ),
+      appBar: AppBar(actions: const [ProfileAction()]),
       body: leagues.when(
         loading: () => const Center(child: CircularProgressIndicator()),
         error: (error, stack) => ErrorRetry(
@@ -107,6 +106,11 @@ class _LeaguesPageState extends ConsumerState<LeaguesPage> {
             physics: const AlwaysScrollableScrollPhysics(),
             padding: const EdgeInsets.all(16),
             children: [
+              const ScreenHeadline(
+                kicker: 'LEC · $kSeasonLabel',
+                title: 'Ligas',
+              ),
+              const SizedBox(height: 8),
               Row(
                 children: [
                   Expanded(
@@ -142,7 +146,7 @@ class _LeaguesPageState extends ConsumerState<LeaguesPage> {
                 for (final l in list)
                   Card(
                     child: ListTile(
-                      leading: const Icon(Icons.groups),
+                      leading: InitialsAvatar(l.name),
                       title: Text(l.name),
                       subtitle: Text(
                         l.description ?? 'Código: ${l.inviteCode}',

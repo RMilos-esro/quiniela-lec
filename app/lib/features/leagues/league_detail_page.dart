@@ -14,6 +14,7 @@ import '../ranking/leaderboard_card.dart';
 import '../schedule/schedule_data.dart';
 import '../teams/teams_data.dart';
 import 'leagues_data.dart';
+import '../../core/widgets/asset_image.dart';
 
 class LeagueDetailPage extends ConsumerWidget {
   const LeagueDetailPage({super.key, required this.leagueId});
@@ -41,9 +42,9 @@ class LeagueDetailPage extends ConsumerWidget {
         content: Text(
           isDelete
               ? 'Se borrará para todos sus miembros. Las predicciones y los '
-                  'puntos de cada uno no se pierden.'
+                    'puntos de cada uno no se pierden.'
               : 'Dejarás de ver su ranking. Tus predicciones y puntos no se '
-                  'pierden.',
+                    'pierden.',
         ),
         actions: [
           TextButton(
@@ -133,7 +134,9 @@ class LeagueDetailPage extends ConsumerWidget {
             body: TabBarView(
               children: [
                 _RankingTab(league: league),
-                const KeepAliveTab(child: PredictionList(header: [_PredictHint()])),
+                const KeepAliveTab(
+                  child: PredictionList(header: [_PredictHint()]),
+                ),
                 _PicksTab(leagueId: league.id),
               ],
             ),
@@ -192,9 +195,9 @@ class _InviteCard extends StatelessWidget {
   Future<void> _copy(BuildContext context, String text, String message) async {
     await Clipboard.setData(ClipboardData(text: text));
     if (context.mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(message)),
-      );
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text(message)));
     }
   }
 
@@ -275,7 +278,9 @@ class _PicksTab extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    ref.watch(tickProvider);
     final series = ref.watch(seriesProvider);
+    final locks = ref.watch(seriesLocksProvider);
     final picks = ref.watch(leaguePicksProvider(leagueId));
     final board = ref.watch(leagueLeaderboardProvider(leagueId));
     final teams = ref.watch(teamsByIdProvider);
@@ -305,9 +310,12 @@ class _PicksTab extends ConsumerWidget {
       for (final p in picks.requireValue) '${p.userId}|${p.seriesId}': p,
     };
     final now = DateTime.now();
-    final started = series.requireValue
-        .where((s) =>
-            s.teamAId != null && s.teamBId != null && !s.scheduledAt.isAfter(now))
+    DateTime lockOf(Series s) => locks[s.id] ?? s.scheduledAt;
+    final revealed = series.requireValue
+        .where(
+          (s) =>
+              s.teamAId != null && s.teamBId != null && !lockOf(s).isAfter(now),
+        )
         .toList()
         .reversed
         .toList();
@@ -323,21 +331,22 @@ class _PicksTab extends ConsumerWidget {
         children: [
           _PreseasonSection(leagueId: leagueId, teams: teams),
           const SizedBox(height: 8),
-          if (started.isEmpty)
+          if (revealed.isEmpty)
             const Padding(
               padding: EdgeInsets.symmetric(vertical: 16),
               child: Text(
-                'Cuando empiece cada serie verás aquí las predicciones de '
+                'Cuando cierre cada jornada verás aquí las predicciones de '
                 'tus amigos.',
               ),
             )
           else
-            for (final s in started)
+            for (final s in revealed)
               _SeriesPicks(
                 series: s,
                 teams: teams,
                 members: members,
                 picks: byKey,
+                locked: !lockOf(s).isAfter(now),
               ),
         ],
       ),
@@ -415,12 +424,14 @@ class _SeriesPicks extends StatelessWidget {
     required this.teams,
     required this.members,
     required this.picks,
+    required this.locked,
   });
 
   final Series series;
   final Map<String, Team> teams;
   final List<LeaderRow> members;
   final Map<String, LeaguePick> picks;
+  final bool locked;
 
   @override
   Widget build(BuildContext context) {
@@ -429,17 +440,48 @@ class _SeriesPicks extends StatelessWidget {
     final finished = series.isFinished;
     final scoreA = series.scoreA ?? 0;
     final scoreB = series.scoreB ?? 0;
-    final winnerId =
-        finished ? (scoreA > scoreB ? series.teamAId : series.teamBId) : null;
+    final winnerId = finished
+        ? (scoreA > scoreB ? series.teamAId : series.teamBId)
+        : null;
     final loserWins = scoreA < scoreB ? scoreA : scoreB;
     final round = series.roundLabel;
 
     return Card(
       child: ExpansionTile(
-        title: Text('$a vs $b'),
+        title: Row(
+          children: [
+            SizedBox(
+              width: 28,
+              height: 28,
+              child: AssetPic(teams[series.teamAId]?.logoAsset),
+            ),
+            const SizedBox(width: 8),
+            Flexible(
+              child: Text(a, maxLines: 1, overflow: TextOverflow.ellipsis),
+            ),
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 10),
+              child: Text(
+                finished ? '$scoreA – $scoreB' : 'VS',
+                style: Theme.of(context).textTheme.titleLarge,
+              ),
+            ),
+            Flexible(
+              child: Text(b, maxLines: 1, overflow: TextOverflow.ellipsis),
+            ),
+            const SizedBox(width: 8),
+            SizedBox(
+              width: 28,
+              height: 28,
+              child: AssetPic(teams[series.teamBId]?.logoAsset),
+            ),
+          ],
+        ),
         subtitle: Text(
           finished
               ? 'Resultado $scoreA-$scoreB'
+              : locked
+              ? 'Pronósticos cerrados${round != null ? ' · $round' : ''}'
               : 'En juego${round != null ? ' · $round' : ''}',
         ),
         children: [
@@ -482,9 +524,10 @@ class _PickRow extends StatelessWidget {
     final text = p == null
         ? 'Sin predicción'
         : '${teams[p.winnerId]?.shortName ?? '?'} '
-            '${series.winsNeeded}-${p.loserWins}';
-    final bool? hit =
-        (series.isFinished && p != null) ? p.winnerId == winnerId : null;
+              '${series.winsNeeded}-${p.loserWins}';
+    final bool? hit = (series.isFinished && p != null)
+        ? p.winnerId == winnerId
+        : null;
 
     return ListTile(
       dense: true,

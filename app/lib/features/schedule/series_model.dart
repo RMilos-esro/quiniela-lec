@@ -42,3 +42,20 @@ class Series {
   /// Victorias necesarias para ganar: 2 en Bo3, 3 en Bo5.
   int get winsNeeded => bestOf ~/ 2 + 1;
 }
+
+/// Hora de cierre de cada serie, por id. Liga regular: el primer partido de su
+/// jornada (round_label). Playoffs o sin jornada: su propia hora. Debe
+/// coincidir con series_lock_at en SQL (16_weekly_lock.sql).
+Map<String, DateTime> computeSeriesLocks(List<Series> all) {
+  final first = <String, DateTime>{};
+  for (final s in all) {
+    final r = s.roundLabel;
+    if (s.isPlayoffs || r == null) continue;
+    final cur = first[r];
+    if (cur == null || s.scheduledAt.isBefore(cur)) first[r] = s.scheduledAt;
+  }
+  return {
+    for (final s in all)
+      s.id: (s.isPlayoffs ? null : first[s.roundLabel]) ?? s.scheduledAt,
+  };
+}

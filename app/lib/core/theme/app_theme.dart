@@ -72,11 +72,6 @@ abstract final class AppTheme {
     return base.copyWith(
       scaffoldBackgroundColor: _bg,
       textTheme: text,
-      pageTransitionsTheme: PageTransitionsTheme(
-        builders: {
-          for (final p in TargetPlatform.values) p: const _KineticTransitions(),
-        },
-      ),
       appBarTheme: AppBarTheme(
         backgroundColor: _bg,
         surfaceTintColor: Colors.transparent,
@@ -121,33 +116,6 @@ abstract final class AppTheme {
         labelTextStyle: WidgetStatePropertyAll(
           display(text.labelMedium?.copyWith(fontSize: 13)),
         ),
-      ),
-    );
-  }
-}
-
-/// Entrada lateral corta con fundido (200-300 ms). Sin animar si el sistema
-/// pide reducir movimiento.
-class _KineticTransitions extends PageTransitionsBuilder {
-  const _KineticTransitions();
-
-  @override
-  Widget buildTransitions<T>(
-    PageRoute<T> route,
-    BuildContext context,
-    Animation<double> animation,
-    Animation<double> secondaryAnimation,
-    Widget child,
-  ) {
-    if (MediaQuery.disableAnimationsOf(context)) return child;
-    final curved = animation.drive(CurveTween(curve: Curves.easeOutCubic));
-    return FadeTransition(
-      opacity: curved,
-      child: SlideTransition(
-        position: curved.drive(
-          Tween(begin: const Offset(0.05, 0), end: Offset.zero),
-        ),
-        child: child,
       ),
     );
   }

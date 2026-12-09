@@ -6,6 +6,7 @@ import '../../core/widgets/error_retry.dart';
 import 'player_stats_data.dart';
 import 'teams_data.dart';
 import '../../core/widgets/team_backdrop.dart';
+import '../../core/widgets/hud.dart';
 
 class PlayerDetailPage extends ConsumerStatefulWidget {
   const PlayerDetailPage({
@@ -113,54 +114,58 @@ class _PlayerDetailPageState extends ConsumerState<PlayerDetailPage> {
         24,
       ),
       children: [
-        Align(
-          alignment: Alignment.centerLeft,
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 520),
-            child: Card(
-              clipBehavior: Clip.antiAlias,
-              margin: EdgeInsets.zero,
-              child: Padding(
-                padding: const EdgeInsets.all(12),
-                child: Row(
-                  children: [
-                    ClipRRect(
-                      borderRadius: BorderRadius.circular(6),
-                      child: SizedBox(
-                        width: 88,
-                        height: 104,
-                        child: AssetPic(
-                          player.imageAsset,
-                          fit: BoxFit.cover,
-                          alignment: Alignment.topCenter,
+        FadeSlideIn(
+          child: Align(
+            alignment: Alignment.centerLeft,
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 520),
+              child: Card(
+                clipBehavior: Clip.antiAlias,
+                margin: EdgeInsets.zero,
+                child: Padding(
+                  padding: const EdgeInsets.all(12),
+                  child: Row(
+                    children: [
+                      ClipRRect(
+                        borderRadius: BorderRadius.circular(6),
+                        child: SizedBox(
+                          width: 88,
+                          height: 104,
+                          child: AssetPic(
+                            player.imageAsset,
+                            fit: BoxFit.cover,
+                            alignment: Alignment.topCenter,
+                          ),
                         ),
                       ),
-                    ),
-                    const SizedBox(width: 16),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            player.nickname,
-                            style: theme.textTheme.headlineMedium,
-                          ),
-                          Text(
-                            player.team.name,
-                            style: theme.textTheme.titleMedium?.copyWith(
-                              color: theme.colorScheme.onSurfaceVariant,
+                      const SizedBox(width: 16),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              player.nickname.toUpperCase(),
+                              style: theme.textTheme.displaySmall?.copyWith(
+                                height: 1.05,
+                              ),
                             ),
-                          ),
-                          const SizedBox(height: 8),
-                          Chip(
-                            avatar: _RoleIcon(player.role, size: 18),
-                            label: Text(player.role),
-                            visualDensity: VisualDensity.compact,
-                          ),
-                        ],
+                            Text(
+                              player.team.name,
+                              style: theme.textTheme.titleMedium?.copyWith(
+                                color: theme.colorScheme.onSurfaceVariant,
+                              ),
+                            ),
+                            const SizedBox(height: 8),
+                            Chip(
+                              avatar: _RoleIcon(player.role, size: 18),
+                              label: Text(player.role),
+                              visualDensity: VisualDensity.compact,
+                            ),
+                          ],
+                        ),
                       ),
-                    ),
-                  ],
+                    ],
+                  ),
                 ),
               ),
             ),
@@ -179,29 +184,29 @@ class _PlayerDetailPageState extends ConsumerState<PlayerDetailPage> {
             ),
           )
         else ...[
-          Row(
-            children: [
-              Expanded(
-                child: Text(
-                  'Temporada 2026',
-                  style: theme.textTheme.titleLarge,
-                ),
-              ),
-              if (seasons.length > 1)
-                DropdownButton<String>(
-                  value: selected!.competition,
-                  items: [
-                    for (final season in seasons)
-                      DropdownMenuItem(
-                        value: season.competition,
-                        child: Text(competitionLabel(season.competition)),
+          Text('Temporada 2026', style: theme.textTheme.titleLarge),
+          if (seasons.length > 1) ...[
+            const SizedBox(height: 8),
+            SingleChildScrollView(
+              scrollDirection: Axis.horizontal,
+              child: Row(
+                children: [
+                  for (final season in seasons)
+                    Padding(
+                      padding: const EdgeInsets.only(right: 8),
+                      child: ChoiceChip(
+                        label: Text(season.competition),
+                        selected: season.competition == selected!.competition,
+                        onSelected: (_) => setState(
+                          () => _selectedCompetition = season.competition,
+                        ),
                       ),
-                  ],
-                  onChanged: (competition) =>
-                      setState(() => _selectedCompetition = competition),
-                ),
-            ],
-          ),
+                    ),
+                ],
+              ),
+            ),
+          ],
+          const SizedBox(height: 4),
           Text(
             competitionLabel(selected!.competition),
             style: theme.textTheme.labelLarge?.copyWith(
@@ -209,56 +214,54 @@ class _PlayerDetailPageState extends ConsumerState<PlayerDetailPage> {
             ),
           ),
           const SizedBox(height: 8),
-          Center(
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 960),
-              child: LayoutBuilder(
-                builder: (context, constraints) {
-                  final crossAxisCount = constraints.maxWidth >= 900
-                      ? 5
-                      : constraints.maxWidth >= 600
-                      ? 3
-                      : 2;
-                  return GridView(
-                    gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-                      crossAxisCount: crossAxisCount,
-                      mainAxisExtent: 82,
-                      mainAxisSpacing: 8,
-                      crossAxisSpacing: 8,
-                    ),
-                    shrinkWrap: true,
-                    physics: const NeverScrollableScrollPhysics(),
-                    children: [
-                      _MetricCard(
-                        icon: Icons.sports_esports,
-                        label: 'Partidas',
-                        value: '${selected.games}',
+          FadeSlideIn(
+            delay: const Duration(milliseconds: 80),
+            child: Center(
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 960),
+                child: LayoutBuilder(
+                  builder: (context, constraints) {
+                    final crossAxisCount = constraints.maxWidth >= 900
+                        ? 5
+                        : constraints.maxWidth >= 600
+                        ? 3
+                        : 2;
+                    return GridView(
+                      gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+                        crossAxisCount: crossAxisCount,
+                        mainAxisExtent: 88,
+                        mainAxisSpacing: 8,
+                        crossAxisSpacing: 8,
                       ),
-                      _MetricCard(
-                        icon: Icons.emoji_events_outlined,
-                        label: 'Victorias',
-                        value: '${selected.wins}/${selected.games}',
-                        detail:
-                            '${selected.winRatePercent.toStringAsFixed(1)}% WR',
-                      ),
-                      _MetricCard(
-                        icon: Icons.query_stats,
-                        label: 'KDA',
-                        value: selected.kda?.toStringAsFixed(2) ?? '—',
-                      ),
-                      _MetricCard(
-                        icon: Icons.bolt,
-                        label: 'Daño/min',
-                        value: selected.dpm?.toStringAsFixed(1) ?? '—',
-                      ),
-                      _MetricCard(
-                        icon: Icons.visibility_outlined,
-                        label: 'Visión/min',
-                        value: selected.vspm?.toStringAsFixed(2) ?? '—',
-                      ),
-                    ],
-                  );
-                },
+                      shrinkWrap: true,
+                      physics: const NeverScrollableScrollPhysics(),
+                      children: [
+                        _MetricCard(
+                          label: 'Partidas',
+                          value: '${selected.games}',
+                        ),
+                        _MetricCard(
+                          label: 'Victorias',
+                          value: '${selected.wins}/${selected.games}',
+                          detail:
+                              '${selected.winRatePercent.toStringAsFixed(1)}% WR',
+                        ),
+                        _MetricCard(
+                          label: 'KDA',
+                          value: selected.kda?.toStringAsFixed(2) ?? '—',
+                        ),
+                        _MetricCard(
+                          label: 'Daño/min',
+                          value: selected.dpm?.toStringAsFixed(1) ?? '—',
+                        ),
+                        _MetricCard(
+                          label: 'Visión/min',
+                          value: selected.vspm?.toStringAsFixed(2) ?? '—',
+                        ),
+                      ],
+                    );
+                  },
+                ),
               ),
             ),
           ),
@@ -340,14 +343,8 @@ class _PlayerDetailPageState extends ConsumerState<PlayerDetailPage> {
 }
 
 class _MetricCard extends StatelessWidget {
-  const _MetricCard({
-    required this.icon,
-    required this.label,
-    required this.value,
-    this.detail,
-  });
+  const _MetricCard({required this.label, required this.value, this.detail});
 
-  final IconData icon;
   final String label;
   final String value;
   final String? detail;
@@ -357,56 +354,31 @@ class _MetricCard extends StatelessWidget {
     final theme = Theme.of(context);
     return Card(
       margin: EdgeInsets.zero,
-      color: theme.colorScheme.surfaceContainerLow,
       child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
-        child: Row(
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Container(
-              width: 30,
-              height: 30,
-              decoration: BoxDecoration(
-                color: theme.colorScheme.primaryContainer,
-                borderRadius: BorderRadius.circular(9),
-              ),
-              child: Icon(
-                icon,
-                color: theme.colorScheme.onPrimaryContainer,
-                size: 17,
+            Text(
+              label.toUpperCase(),
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: theme.textTheme.labelSmall?.copyWith(
+                color: theme.colorScheme.onSurfaceVariant,
+                letterSpacing: 1,
               ),
             ),
-            const SizedBox(width: 8),
-            Expanded(
-              child: Column(
-                mainAxisAlignment: MainAxisAlignment.center,
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    label,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: theme.textTheme.labelSmall?.copyWith(
-                      color: theme.colorScheme.onSurfaceVariant,
-                    ),
-                  ),
-                  Text(
-                    value,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: theme.textTheme.titleSmall?.copyWith(
-                      fontWeight: FontWeight.w700,
-                    ),
-                  ),
-                  if (detail != null)
-                    Text(
-                      detail!,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: theme.textTheme.labelSmall,
-                    ),
-                ],
+            Text(
+              value,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: theme.textTheme.headlineMedium?.copyWith(
+                color: theme.colorScheme.primary,
               ),
             ),
+            if (detail != null)
+              Text(detail!, style: theme.textTheme.labelSmall),
           ],
         ),
       ),
