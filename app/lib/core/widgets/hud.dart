@@ -1,5 +1,3 @@
-import 'dart:async';
-
 import 'package:flutter/material.dart';
 
 /// Barra inclinada, el "slash" que se repite en titulares y secciones.
@@ -145,9 +143,9 @@ class _CornerPainter extends CustomPainter {
       old.color != color || old.len != len;
 }
 
-/// Entrada rápida: aparece subiendo unos píxeles. Con "reducir movimiento"
-/// activado en el sistema se muestra sin animar.
-class FadeSlideIn extends StatefulWidget {
+/// Antes animaba la entrada; ahora solo devuelve el hijo. Se mantiene para
+/// no tocar los sitios donde se usa.
+class FadeSlideIn extends StatelessWidget {
   const FadeSlideIn({
     super.key,
     required this.child,
@@ -158,51 +156,35 @@ class FadeSlideIn extends StatefulWidget {
   final Duration delay;
 
   @override
-  State<FadeSlideIn> createState() => _FadeSlideInState();
+  Widget build(BuildContext context) => child;
 }
 
-class _FadeSlideInState extends State<FadeSlideIn>
-    with SingleTickerProviderStateMixin {
-  late final AnimationController _c = AnimationController(
-    vsync: this,
-    duration: const Duration(milliseconds: 320),
-  );
-  late final Animation<double> _t = CurvedAnimation(
-    parent: _c,
-    curve: Curves.easeOutCubic,
-  );
-  Timer? _timer;
+/// Avatar con la inicial del nombre y un color estable generado a partir de él.
+class InitialsAvatar extends StatelessWidget {
+  const InitialsAvatar(this.name, {super.key, this.size = 40});
 
-  @override
-  void initState() {
-    super.initState();
-    if (widget.delay == Duration.zero) {
-      _c.forward();
-    } else {
-      _timer = Timer(widget.delay, () {
-        if (mounted) _c.forward();
-      });
-    }
-  }
-
-  @override
-  void dispose() {
-    _timer?.cancel();
-    _c.dispose();
-    super.dispose();
-  }
+  final String name;
+  final double size;
 
   @override
   Widget build(BuildContext context) {
-    if (MediaQuery.disableAnimationsOf(context)) return widget.child;
-    return FadeTransition(
-      opacity: _t,
-      child: SlideTransition(
-        position: Tween(
-          begin: const Offset(0, 0.08),
-          end: Offset.zero,
-        ).animate(_t),
-        child: widget.child,
+    final hue =
+        (name.codeUnits.fold<int>(0, (a, c) => (a * 31 + c) & 0xFFFF) % 360)
+            .toDouble();
+    final color = HSLColor.fromAHSL(1, hue, 0.6, 0.55).toColor();
+    final t = name.trim();
+    return Container(
+      width: size,
+      height: size,
+      alignment: Alignment.center,
+      decoration: BoxDecoration(
+        shape: BoxShape.circle,
+        color: color.withValues(alpha: 0.22),
+        border: Border.all(color: color, width: 1.5),
+      ),
+      child: Text(
+        t.isEmpty ? '?' : t[0].toUpperCase(),
+        style: Theme.of(context).textTheme.titleMedium,
       ),
     );
   }

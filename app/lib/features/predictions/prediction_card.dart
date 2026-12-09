@@ -21,12 +21,14 @@ class PredictionCard extends ConsumerStatefulWidget {
     required this.teams,
     required this.prediction,
     required this.rule,
+    required this.lockAt,
   });
 
   final Series series;
   final Map<String, Team> teams;
   final Prediction? prediction;
   final ScoringRule? rule;
+  final DateTime lockAt;
 
   @override
   ConsumerState<PredictionCard> createState() => _PredictionCardState();
@@ -65,7 +67,7 @@ class _PredictionCardState extends ConsumerState<PredictionCard> {
         SnackBar(
           content: Text(
             closed
-                ? 'Esta serie ya ha empezado: las predicciones están cerradas.'
+                ? 'Esta jornada ya ha cerrado: las predicciones están cerradas.'
                 : 'No se pudo guardar: ${e.message}',
           ),
         ),
@@ -93,13 +95,14 @@ class _PredictionCardState extends ConsumerState<PredictionCard> {
     final need = s.winsNeeded;
     final saved = widget.prediction;
     final locked =
-        !DateTime.now().isBefore(s.scheduledAt) || s.status != 'scheduled';
+        !DateTime.now().isBefore(widget.lockAt) || s.status != 'scheduled';
     final dirty = _winner != saved?.winnerId || _loserWins != saved?.loserWins;
     final canSave =
         !locked && !_saving && _winner != null && _loserWins != null && dirty;
 
-    final left = s.scheduledAt.difference(DateTime.now());
+    final left = widget.lockAt.difference(DateTime.now());
     final remaining = formatRemaining(left);
+    final tail = widget.lockAt != s.scheduledAt ? ' · inicio de jornada' : '';
     final String status;
     final Color statusColor;
     final IconData statusIcon;
@@ -110,11 +113,11 @@ class _PredictionCardState extends ConsumerState<PredictionCard> {
       statusColor = AppColors.miss;
       statusIcon = Icons.lock_outline;
     } else if (saved != null && !dirty) {
-      status = 'Guardada · cierra $remaining';
+      status = 'Guardada · cierra $remaining$tail';
       statusColor = AppColors.hit;
       statusIcon = Icons.check_circle_outline;
     } else {
-      status = 'Cierra $remaining';
+      status = 'Cierra $remaining$tail';
       statusColor = left < const Duration(hours: 3) ? AppColors.warn : muted;
       statusIcon = Icons.schedule;
     }

@@ -3,8 +3,10 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../core/config/app_config.dart';
 import '../../core/widgets/asset_image.dart';
 import '../../core/widgets/error_retry.dart';
+import '../../core/widgets/hud.dart';
 import '../../core/widgets/profile_action.dart';
 import 'teams_data.dart';
 
@@ -16,10 +18,7 @@ class TeamsPage extends ConsumerWidget {
     final teams = ref.watch(teamsProvider);
 
     return Scaffold(
-      appBar: AppBar(
-        title: const Text('Equipos'),
-        actions: const [ProfileAction()],
-      ),
+      appBar: AppBar(actions: const [ProfileAction()]),
       body: teams.when(
         loading: () => const Center(child: CircularProgressIndicator()),
         error: (error, stack) => ErrorRetry(
@@ -34,16 +33,33 @@ class TeamsPage extends ConsumerWidget {
               child: Text('Todavía no hay equipos cargados.'),
             );
           }
-          return GridView.builder(
-            padding: const EdgeInsets.all(16),
-            gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(
-              maxCrossAxisExtent: 200,
-              mainAxisSpacing: 12,
-              crossAxisSpacing: 12,
-              childAspectRatio: 0.9,
-            ),
-            itemCount: list.length,
-            itemBuilder: (context, i) => _TeamCard(team: list[i]),
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              const Padding(
+                padding: EdgeInsets.fromLTRB(16, 4, 16, 0),
+                child: ScreenHeadline(
+                  kicker: 'LEC · $kSeasonLabel',
+                  title: 'Equipos',
+                ),
+              ),
+              Expanded(
+                child: GridView.builder(
+                  padding: const EdgeInsets.all(16),
+                  gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(
+                    maxCrossAxisExtent: 200,
+                    mainAxisSpacing: 12,
+                    crossAxisSpacing: 12,
+                    childAspectRatio: 0.9,
+                  ),
+                  itemCount: list.length,
+                  itemBuilder: (context, i) => FadeSlideIn(
+                    delay: Duration(milliseconds: 40 * i),
+                    child: _TeamCard(team: list[i]),
+                  ),
+                ),
+              ),
+            ],
           );
         },
       ),
@@ -59,7 +75,6 @@ class _TeamCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Card(
-      clipBehavior: Clip.antiAlias,
       child: InkWell(
         onTap: () => context.go('/equipos/${team.id}'),
         child: DecoratedBox(

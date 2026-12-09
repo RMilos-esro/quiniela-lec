@@ -7,6 +7,7 @@ import 'package:go_router/go_router.dart';
 import '../../core/supabase/supabase_client.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/utils/date_format.dart';
+import '../../core/utils/ticker.dart';
 import '../../core/widgets/asset_image.dart';
 import '../../core/widgets/error_retry.dart';
 import '../../core/widgets/profile_action.dart';
@@ -24,6 +25,8 @@ class HomePage extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    ref.watch(tickProvider);
+    final locks = ref.watch(seriesLocksProvider);
     final seriesAsync = ref.watch(seriesProvider);
     final standings = ref.watch(standingsProvider);
     final teams = ref.watch(teamsByIdProvider);
@@ -98,9 +101,11 @@ class HomePage extends ConsumerWidget {
                           series: hero,
                           teams: teams,
                           prediction: preds[hero.id],
+                          lockAt: locks[hero.id] ?? hero.scheduledAt,
                         ),
                       ),
                     ),
+                  const _PendingPicksBanner(),
                   const SizedBox(height: 8),
                   const FadeSlideIn(
                     delay: Duration(milliseconds: 80),
@@ -172,6 +177,66 @@ class _SectionTitle extends StatelessWidget {
   Widget build(BuildContext context) => HudTitle(text);
 }
 
+/// Aviso de las series pendientes que cierran en la siguiente jornada.
+class _PendingPicksBanner extends ConsumerWidget {
+  const _PendingPicksBanner();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    ref.watch(tickProvider);
+    final series = ref.watch(seriesProvider).value ?? const <Series>[];
+    final preds = ref.watch(myPredictionsProvider).value;
+    final locks = ref.watch(seriesLocksProvider);
+    if (preds == null) return const SizedBox.shrink();
+
+    final now = DateTime.now();
+    DateTime lockOf(Series s) => locks[s.id] ?? s.scheduledAt;
+    final open = [
+      for (final s in series)
+        if (!s.isFinished &&
+            s.teamAId != null &&
+            s.teamBId != null &&
+            now.isBefore(lockOf(s)) &&
+            !preds.containsKey(s.id))
+          s,
+    ];
+    if (open.isEmpty) return const SizedBox.shrink();
+
+    final next = open.map(lockOf).reduce((a, b) => a.isBefore(b) ? a : b);
+    final n = open.where((s) => lockOf(s) == next).length;
+    final theme = Theme.of(context);
+    final color = next.difference(now) < const Duration(hours: 24)
+        ? AppColors.warn
+        : theme.colorScheme.primary;
+
+    return Card(
+      child: InkWell(
+        onTap: () => context.go('/quiniela'),
+        child: Padding(
+          padding: const EdgeInsets.all(12),
+          child: Row(
+            children: [
+              Icon(Icons.schedule, color: color),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Text(
+                  '${n == 1 ? 'Te falta 1 partido' : 'Te faltan $n partidos'} '
+                  'por pronosticar · cierra ${formatRemaining(next.difference(now))}',
+                  style: theme.textTheme.titleMedium?.copyWith(color: color),
+                ),
+              ),
+              Icon(
+                Icons.chevron_right,
+                color: theme.colorScheme.onSurfaceVariant,
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
 // ---------------------------------------------------------------- Hero
 
 class _NextSeriesHero extends StatelessWidget {
@@ -179,11 +244,13 @@ class _NextSeriesHero extends StatelessWidget {
     required this.series,
     required this.teams,
     required this.prediction,
+    required this.lockAt,
   });
 
   final Series series;
   final Map<String, Team> teams;
   final Prediction? prediction;
+  final DateTime lockAt;
 
   @override
   Widget build(BuildContext context) {
@@ -194,7 +261,7 @@ class _NextSeriesHero extends StatelessWidget {
     final aColor = a?.color ?? Colors.transparent;
     final bColor = b?.color ?? Colors.transparent;
     final live = series.status == 'live';
-    final locked = live || !DateTime.now().isBefore(series.scheduledAt);
+    final locked = live || !DateTime.now().isBefore(lockAt);
     final p = prediction;
     final info = [
       if (series.roundLabel != null) series.roundLabel!,

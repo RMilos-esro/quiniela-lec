@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../core/utils/ticker.dart';
 import '../../core/widgets/error_retry.dart';
 import '../preseason/preseason_data.dart';
 import '../schedule/schedule_data.dart';
@@ -25,6 +26,8 @@ class PredictionList extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    ref.watch(tickProvider);
+    final locks = ref.watch(seriesLocksProvider);
     final series = ref.watch(seriesProvider);
     final preds = ref.watch(myPredictionsProvider);
     final rules = ref.watch(scoringRulesProvider);
@@ -90,6 +93,7 @@ class PredictionList extends ConsumerWidget {
           teams: teams,
           prediction: preds.requireValue[s.id],
           rule: rules.requireValue[s.stage],
+          lockAt: locks[s.id] ?? s.scheduledAt,
         ),
       );
     }

@@ -7,8 +7,10 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../core/supabase/db_errors.dart';
 import '../../core/supabase/supabase_client.dart';
+import '../../core/widgets/hud.dart';
 import '../../core/widgets/legal_notice.dart';
 import '../leagues/leagues_data.dart';
+import '../predictions/predictions_data.dart';
 import 'auth_providers.dart';
 import 'auth_service.dart';
 
@@ -121,6 +123,7 @@ class _ProfilePageState extends ConsumerState<ProfilePage> {
 
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
     final user = supabase.auth.currentUser;
     final isAdmin = ref
         .watch(isAdminProvider)
@@ -128,6 +131,20 @@ class _ProfilePageState extends ConsumerState<ProfilePage> {
           data: (v) => v,
           loading: () => false,
           error: (error, stack) => false,
+        );
+    final points = ref
+        .watch(myPointsProvider)
+        .when<int?>(
+          data: (p) => p.total,
+          loading: () => null,
+          error: (error, stack) => null,
+        );
+    final mine = ref
+        .watch(myGlobalRankProvider)
+        .when<MyGlobalRank?>(
+          data: (r) => r,
+          loading: () => null,
+          error: (error, stack) => null,
         );
 
     return Scaffold(
@@ -144,7 +161,7 @@ class _ProfilePageState extends ConsumerState<ProfilePage> {
                   FutureBuilder<String?>(
                     future: _username,
                     builder: (context, snap) {
-                      final style = Theme.of(context).textTheme.headlineSmall;
+                      final style = theme.textTheme.headlineSmall;
                       if (snap.hasError) {
                         return Text(
                           'No se pudo cargar el perfil',
@@ -155,33 +172,61 @@ class _ProfilePageState extends ConsumerState<ProfilePage> {
                         return Text('Cargando…', style: style);
                       }
                       final name = snap.data ?? 'Sin perfil';
-                      return Row(
-                        mainAxisSize: MainAxisSize.min,
+                      return Column(
                         children: [
-                          Flexible(child: Text(name, style: style)),
-                          if (snap.data != null)
-                            IconButton(
-                              tooltip: 'Cambiar nombre',
-                              icon: const Icon(Icons.edit_outlined),
-                              onPressed: () => _editUsername(name),
-                            ),
+                          InitialsAvatar(name, size: 88),
+                          const SizedBox(height: 12),
+                          Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Flexible(child: Text(name, style: style)),
+                              if (snap.data != null)
+                                IconButton(
+                                  tooltip: 'Cambiar nombre',
+                                  icon: const Icon(Icons.edit_outlined),
+                                  onPressed: () => _editUsername(name),
+                                ),
+                            ],
+                          ),
                         ],
                       );
                     },
                   ),
-                  const SizedBox(height: 4),
                   Text(
                     'Este nombre se ve en los rankings.',
-                    style: Theme.of(context).textTheme.bodySmall,
+                    style: theme.textTheme.bodySmall,
                   ),
-                  const SizedBox(height: 8),
+                  const SizedBox(height: 4),
                   Text(user?.email ?? ''),
+                  const SizedBox(height: 20),
+                  Card(
+                    margin: EdgeInsets.zero,
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(vertical: 14),
+                      child: Row(
+                        children: [
+                          _ProfileStat(
+                            'PUNTOS',
+                            points?.toString() ?? '…',
+                            color: theme.colorScheme.primary,
+                          ),
+                          _ProfileStat(
+                            'POSICIÓN',
+                            mine == null ? '—' : '#${mine.rank}',
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
                   const SizedBox(height: 24),
                   if (isAdmin) ...[
-                    FilledButton.tonalIcon(
-                      onPressed: () => context.push('/admin'),
-                      icon: const Icon(Icons.admin_panel_settings_outlined),
-                      label: const Text('Panel de administración'),
+                    SizedBox(
+                      width: double.infinity,
+                      child: FilledButton.tonalIcon(
+                        onPressed: () => context.push('/admin'),
+                        icon: const Icon(Icons.admin_panel_settings_outlined),
+                        label: const Text('Panel de administración'),
+                      ),
                     ),
                     const SizedBox(height: 12),
                   ],
@@ -206,13 +251,50 @@ class _ProfilePageState extends ConsumerState<ProfilePage> {
                       label: const Text('Copiar token (solo depuración)'),
                     ),
                   ],
-                  const SizedBox(height: 32),
-                  const LegalNotice(),
+                  const SizedBox(height: 16),
+                  Theme(
+                    data: theme.copyWith(dividerColor: Colors.transparent),
+                    child: const ExpansionTile(
+                      title: Text('Acerca de'),
+                      childrenPadding: EdgeInsets.only(bottom: 12),
+                      children: [LegalNotice()],
+                    ),
+                  ),
                 ],
               ),
             ),
           ),
         ),
+      ),
+    );
+  }
+}
+
+class _ProfileStat extends StatelessWidget {
+  const _ProfileStat(this.label, this.value, {this.color});
+
+  final String label;
+  final String value;
+  final Color? color;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Expanded(
+      child: Column(
+        children: [
+          Text(
+            value,
+            style: theme.textTheme.headlineMedium?.copyWith(color: color),
+          ),
+          Text(
+            label,
+            style: theme.textTheme.labelSmall?.copyWith(
+              color: theme.colorScheme.onSurfaceVariant,
+              letterSpacing: 1,
+            ),
+          ),
+        ],
       ),
     );
   }
