@@ -2,7 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/supabase/supabase_client.dart';
 
-const playerStatsSeason = 2026;
+const playerStatsSeasons = [2027, 2026]; // más reciente primero
 
 const _competitionNames = {
   'EWC': 'Esports World Cup',
@@ -76,6 +76,7 @@ List<PlayerChampionStats> sortPlayerChampionStats(
 
 class PlayerSeasonStats {
   const PlayerSeasonStats({
+    required this.season,
     required this.competition,
     required this.games,
     required this.wins,
@@ -87,6 +88,7 @@ class PlayerSeasonStats {
     required this.champions,
   });
 
+  final int season;
   final String competition;
   final int games;
   final int wins;
@@ -96,6 +98,8 @@ class PlayerSeasonStats {
   final double? dpm;
   final double? vspm;
   final List<PlayerChampionStats> champions;
+
+  String get key => '$season|$competition';
 
   double get winRatePercent => games == 0 ? 0 : wins * 100 / games;
 
@@ -115,18 +119,18 @@ final playerStatsProvider = FutureProvider<Map<String, List<PlayerSeasonStats>>>
   final seasonRows = await client
       .from('player_season_stats')
       .select(
-        'player_id, competition, games, wins, kills, deaths, assists, dpm, vspm',
+        'player_id, season, competition, games, wins, kills, deaths, assists, dpm, vspm',
       )
-      .eq('season', playerStatsSeason);
+      .inFilter('season', playerStatsSeasons);
   final championRows = <Map<String, dynamic>>[];
   var start = 0;
   while (true) {
     final page = await client
         .from('player_champion_stats')
         .select(
-          'player_id, competition, champion, games, wins, kills, deaths, assists',
+          'player_id, season, competition, champion, games, wins, kills, deaths, assists',
         )
-        .eq('season', playerStatsSeason)
+        .inFilter('season', playerStatsSeasons)
         .order('player_id')
         .order('competition')
         .order('games', ascending: false)
@@ -143,7 +147,7 @@ final playerStatsProvider = FutureProvider<Map<String, List<PlayerSeasonStats>>>
     final competition = row['competition'] as String;
     championsByPlayer
         .putIfAbsent(playerId, () => {})
-        .putIfAbsent(competition, () => [])
+        .putIfAbsent('${row['season']}|$competition', () => [])
         .add(
           PlayerChampionStats(
             champion: row['champion'] as String,
@@ -164,6 +168,7 @@ final playerStatsProvider = FutureProvider<Map<String, List<PlayerSeasonStats>>>
         .putIfAbsent(playerId, () => [])
         .add(
           PlayerSeasonStats(
+            season: (row['season'] as num).toInt(),
             competition: competition,
             games: (row['games'] as num).toInt(),
             wins: (row['wins'] as num).toInt(),
@@ -173,7 +178,7 @@ final playerStatsProvider = FutureProvider<Map<String, List<PlayerSeasonStats>>>
             dpm: _toDouble(row['dpm']),
             vspm: _toDouble(row['vspm']),
             champions:
-                championsByPlayer[playerId]?[competition] ??
+                championsByPlayer[playerId]?['${(row['season'] as num).toInt()}|$competition'] ??
                 const <PlayerChampionStats>[],
           ),
         );
@@ -181,6 +186,7 @@ final playerStatsProvider = FutureProvider<Map<String, List<PlayerSeasonStats>>>
 
   for (final stats in statsByPlayer.values) {
     stats.sort((a, b) {
+      if (a.season != b.season) return b.season.compareTo(a.season);
       if (a.competition == 'LEC' && b.competition != 'LEC') return -1;
       if (b.competition == 'LEC' && a.competition != 'LEC') return 1;
       final byGames = b.games.compareTo(a.games);

@@ -5,6 +5,7 @@ import 'package:app/features/teams/player_stats_data.dart';
 void main() {
   test('calculates seasonal KDA and win rate from totals', () {
     const stats = PlayerSeasonStats(
+      season: 2026,
       competition: 'LEC',
       games: 10,
       wins: 6,
@@ -18,6 +19,7 @@ void main() {
 
     expect(stats.kda, closeTo(5, 0.001));
     expect(stats.winRatePercent, closeTo(60, 0.001));
+    expect(stats.key, '2026|LEC');
   });
 
   test('uses the champion sample to compute its win percentage', () {
@@ -101,6 +103,7 @@ void main() {
 
   test('handles a season with no deaths without dividing by zero', () {
     const stats = PlayerSeasonStats(
+      season: 2026,
       competition: 'LEC',
       games: 1,
       wins: 1,

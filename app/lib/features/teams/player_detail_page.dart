@@ -71,7 +71,7 @@ class _PlayerDetailPageState extends ConsumerState<PlayerDetailPage> {
             child: stats.when(
               loading: () => const Center(child: CircularProgressIndicator()),
               error: (error, stack) => ErrorRetry(
-                message: 'No se pudieron cargar las estadísticas de 2026.',
+                message: 'No se pudieron cargar las estadísticas.',
                 onRetry: () => ref.invalidate(playerStatsProvider),
               ),
               data: (statsByPlayer) => _buildDetails(
@@ -95,7 +95,7 @@ class _PlayerDetailPageState extends ConsumerState<PlayerDetailPage> {
     final selected = seasons.isEmpty
         ? null
         : seasons.firstWhere(
-            (season) => season.competition == _selectedCompetition,
+            (season) => season.key == _selectedCompetition,
             orElse: () => seasons.first,
           );
     final sortedChampions = selected == null
@@ -177,14 +177,17 @@ class _PlayerDetailPageState extends ConsumerState<PlayerDetailPage> {
             child: Padding(
               padding: const EdgeInsets.all(20),
               child: Text(
-                'No hay estadísticas de 2026 para este jugador.',
+                'No hay estadísticas para este jugador.',
                 textAlign: TextAlign.center,
                 style: theme.textTheme.bodyLarge,
               ),
             ),
           )
         else ...[
-          Text('Temporada 2026', style: theme.textTheme.titleLarge),
+          Text(
+            'Temporada ${selected!.season}',
+            style: theme.textTheme.titleLarge,
+          ),
           if (seasons.length > 1) ...[
             const SizedBox(height: 8),
             SingleChildScrollView(
@@ -195,11 +198,10 @@ class _PlayerDetailPageState extends ConsumerState<PlayerDetailPage> {
                     Padding(
                       padding: const EdgeInsets.only(right: 8),
                       child: ChoiceChip(
-                        label: Text(season.competition),
-                        selected: season.competition == selected!.competition,
-                        onSelected: (_) => setState(
-                          () => _selectedCompetition = season.competition,
-                        ),
+                        label: Text('${season.competition} ${season.season}'),
+                        selected: season.key == selected.key,
+                        onSelected: (_) =>
+                            setState(() => _selectedCompetition = season.key),
                       ),
                     ),
                 ],
@@ -208,7 +210,7 @@ class _PlayerDetailPageState extends ConsumerState<PlayerDetailPage> {
           ],
           const SizedBox(height: 4),
           Text(
-            competitionLabel(selected!.competition),
+            competitionLabel(selected.competition),
             style: theme.textTheme.labelLarge?.copyWith(
               color: theme.colorScheme.primary,
             ),
