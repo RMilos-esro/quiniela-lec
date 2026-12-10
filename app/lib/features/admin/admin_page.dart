@@ -242,7 +242,7 @@ class _ScorePreseasonButton extends ConsumerStatefulWidget {
 class _ScorePreseasonButtonState extends ConsumerState<_ScorePreseasonButton> {
   bool _busy = false;
 
-  Future<void> _score() async {
+  Future<void> _score({bool championOnly = false}) async {
     setState(() => _busy = true);
     final messenger = ScaffoldMessenger.of(context);
     final container = ProviderScope.containerOf(context, listen: false);
@@ -256,7 +256,8 @@ class _ScorePreseasonButtonState extends ConsumerState<_ScorePreseasonButton> {
       if (!mounted) return;
       final selection = await showDialog<_PreseasonScoreSelection>(
         context: context,
-        builder: (context) => _PreseasonScoreDialog(teams: teams),
+        builder: (context) =>
+            _PreseasonScoreDialog(teams: teams, championOnly: championOnly),
       );
       if (!mounted || selection == null) return;
 
@@ -266,9 +267,13 @@ class _ScorePreseasonButtonState extends ConsumerState<_ScorePreseasonButton> {
           title: const Text('¿Puntuar la pretemporada?'),
           content: Text(
             'Split: ${split.name}\n'
-            'Campeón: ${teamsById[selection.championId]?.name ?? '—'}\n'
-            'Playoffs: ${selection.playoffIds.map((id) => teamsById[id]?.name ?? id).join(', ')}\n\n'
-            'Se recalcularán los puntos de pretemporada de todos los usuarios.',
+            'Campeón: ${teamsById[selection.championId]?.name ?? 'sin asignar todavía'}\n'
+            '${selection.playoffIds.isEmpty ? '' : 'Playoffs: ${selection.playoffIds.map((id) => teamsById[id]?.name ?? id).join(', ')}\n'}\n'
+            '${selection.playoffIds.isEmpty
+                ? 'Solo se recalcularán los puntos del campeón; los puntos de playoffs no cambiarán.'
+                : selection.championId == null
+                ? 'Solo se recalcularán los puntos de playoffs; los puntos del campeón no cambiarán.'
+                : 'Se recalcularán los puntos de pretemporada de todos los usuarios.'}',
           ),
           actions: [
             TextButton(
@@ -291,7 +296,9 @@ class _ScorePreseasonButtonState extends ConsumerState<_ScorePreseasonButton> {
             params: {
               'p_split': split.id,
               'p_champion': selection.championId,
-              'p_playoffs': selection.playoffIds,
+              'p_playoffs': selection.playoffIds.isEmpty
+                  ? null
+                  : selection.playoffIds,
             },
           );
       container.invalidate(myPointsProvider);
@@ -315,29 +322,41 @@ class _ScorePreseasonButtonState extends ConsumerState<_ScorePreseasonButton> {
   }
 
   @override
-  Widget build(BuildContext context) => FilledButton.icon(
-    onPressed: _busy ? null : _score,
-    icon: _busy
-        ? const SizedBox.square(
-            dimension: 18,
-            child: CircularProgressIndicator(strokeWidth: 2),
-          )
-        : const Icon(Icons.calculate_outlined),
-    label: Text(_busy ? 'Puntuando...' : 'Puntuar pretemporada'),
+  Widget build(BuildContext context) => Wrap(
+    spacing: 8,
+    runSpacing: 8,
+    children: [
+      FilledButton.icon(
+        onPressed: _busy ? null : _score,
+        icon: _busy
+            ? const SizedBox.square(
+                dimension: 18,
+                child: CircularProgressIndicator(strokeWidth: 2),
+              )
+            : const Icon(Icons.calculate_outlined),
+        label: Text(_busy ? 'Puntuando...' : 'Puntuar pretemporada'),
+      ),
+      OutlinedButton.icon(
+        onPressed: _busy ? null : () => _score(championOnly: true),
+        icon: const Icon(Icons.emoji_events_outlined),
+        label: const Text('Puntuar campeón'),
+      ),
+    ],
   );
 }
 
 class _PreseasonScoreSelection {
   const _PreseasonScoreSelection(this.championId, this.playoffIds);
 
-  final String championId;
+  final String? championId;
   final List<String> playoffIds;
 }
 
 class _PreseasonScoreDialog extends StatefulWidget {
-  const _PreseasonScoreDialog({required this.teams});
+  const _PreseasonScoreDialog({required this.teams, this.championOnly = false});
 
   final List<Team> teams;
+  final bool championOnly;
 
   @override
   State<_PreseasonScoreDialog> createState() => _PreseasonScoreDialogState();
@@ -360,13 +379,16 @@ class _PreseasonScoreDialogState extends State<_PreseasonScoreDialog> {
 
   @override
   Widget build(BuildContext context) {
-    final validSelection =
-        _playoffs.length == kPlayoffSlots &&
-        _championId != null &&
-        _playoffs.contains(_championId);
+    final validSelection = widget.championOnly
+        ? _championId != null
+        : _playoffs.length == kPlayoffSlots;
 
     return AlertDialog(
-      title: const Text('Resultado real de playoffs'),
+      title: Text(
+        widget.championOnly
+            ? 'Campeón del split'
+            : 'Resultado real de playoffs',
+      ),
       content: SizedBox(
         width: 440,
         child: SingleChildScrollView(
@@ -374,22 +396,27 @@ class _PreseasonScoreDialogState extends State<_PreseasonScoreDialog> {
             crossAxisAlignment: CrossAxisAlignment.start,
             mainAxisSize: MainAxisSize.min,
             children: [
-              Text('Equipos clasificados (${_playoffs.length}/$kPlayoffSlots)'),
-              for (final team in widget.teams)
-                CheckboxListTile(
-                  contentPadding: EdgeInsets.zero,
-                  secondary: SizedBox(
-                    width: 32,
-                    height: 32,
-                    child: AssetPic(team.logoAsset),
-                  ),
-                  title: Text(team.name),
-                  value: _playoffs.contains(team.id),
-                  onChanged: _playoffs.contains(team.id) ||
-                          _playoffs.length < kPlayoffSlots
-                      ? (selected) => _toggle(team.id, selected ?? false)
-                      : null,
+              if (!widget.championOnly) ...[
+                Text(
+                  'Equipos clasificados (${_playoffs.length}/$kPlayoffSlots)',
                 ),
+                for (final team in widget.teams)
+                  CheckboxListTile(
+                    contentPadding: EdgeInsets.zero,
+                    secondary: SizedBox(
+                      width: 32,
+                      height: 32,
+                      child: AssetPic(team.logoAsset),
+                    ),
+                    title: Text(team.name),
+                    value: _playoffs.contains(team.id),
+                    onChanged:
+                        _playoffs.contains(team.id) ||
+                            _playoffs.length < kPlayoffSlots
+                        ? (selected) => _toggle(team.id, selected ?? false)
+                        : null,
+                  ),
+              ],
               const SizedBox(height: 8),
               Text(
                 'Campeón (${_championId == null ? 'sin elegir' : 'elegido'})',
@@ -400,7 +427,8 @@ class _PreseasonScoreDialogState extends State<_PreseasonScoreDialog> {
                 child: Column(
                   children: [
                     for (final team in widget.teams.where(
-                      (team) => _playoffs.contains(team.id),
+                      (team) =>
+                          widget.championOnly || _playoffs.contains(team.id),
                     ))
                       RadioListTile<String>(
                         contentPadding: EdgeInsets.zero,
@@ -423,7 +451,10 @@ class _PreseasonScoreDialogState extends State<_PreseasonScoreDialog> {
           onPressed: validSelection
               ? () => Navigator.pop(
                   context,
-                  _PreseasonScoreSelection(_championId!, _playoffs.toList()),
+                  _PreseasonScoreSelection(
+                    _championId,
+                    widget.championOnly ? const [] : _playoffs.toList(),
+                  ),
                 )
               : null,
           child: const Text('Continuar'),

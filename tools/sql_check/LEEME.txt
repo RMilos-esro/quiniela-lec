@@ -1,4 +1,4 @@
-Pruebas de las migraciones 12-14 contra un Postgres real (sin tocar tu Supabase).
+Pruebas de las migraciones 12-14 y 17 contra un Postgres real (sin tocar tu Supabase).
 
   pip install pgserver "psycopg[binary]"
   python3 tools/sql_check/behave.py

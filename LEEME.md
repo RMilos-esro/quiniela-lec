@@ -8,12 +8,13 @@ Todo lo del análisis, salvo lo que aparece en "No incluido". Léelo entero ante
    `sql/12_security_hardening.sql` → `sql/13_functions_v2.sql` → `sql/14_split_and_profiles.sql`.
    Son idempotentes. La 12 **aborta** si `anon` conserva algún permiso, si `authenticated` puede borrar/vaciar algo o si falta RLS.
    Después ejecuta `sql/00_audit.sql` y comprueba que sale lo esperado.
+   Para puntuar playoffs y campeón por separado, ejecuta también `sql/17_preseason_partial_scoring.sql` después de las migraciones existentes.
 2. **Copia esta carpeta encima del repo** (`app/`, `sql/`, `tools/`, `.github/`).
 3. Desde la raíz del repo: `python3 tools/apply_v1_1.py --dry-run` y, si todo coincide, `python3 tools/apply_v1_1.py`.
    Aplica los cambios a tus ficheros existentes. Es atómico: si un ancla no coincide no toca nada y dice cuál.
    Si tienes `dart` en el PATH comprueba además que cada fichero resultante se puede analizar.
 4. `cd app && flutter pub get && flutter analyze && flutter test`.
-5. Despliega la app **después** de la migración 14 (la app usa `is_current`, `my_global_rank` y `delete_my_account`).
+5. Despliega la app **después** de las migraciones SQL, incluida la 17 para el nuevo flujo de puntuación de pretemporada.
 
 `git diff` te enseñará exactamente qué ha cambiado.
 
@@ -32,7 +33,7 @@ El baseline de las pruebas SQL reconstruye 02–09 y **supone** `01a` (splits, t
 
 **Código**: reintentos que sí reintentan (invalidan el split, del que depende todo) · `ProviderScope.containerOf` antes de cada `await` (ya no se usa `ref` con el widget desmontado) · borradores de predicción que sobreviven a cambio de pestaña y scroll · cierres y cuentas atrás que se actualizan solos (tick de 15 s) · `ensure_profile` con 3 reintentos y cualquier tipo de error · ranking con tu posición real y total · historial sin ❌ falsos mientras cargan los puntos · errores de pretemporada de liga visibles · proveedores de liga ligados a la sesión · `authUserIdProvider` sin fuga · paginación que no depende de `max_rows` · clasificación con desempate recursivo, fuerza de victoria contando cada serie, `*` solo si afecta a playoffs y sin resaltar a nadie antes de jugar · guardas anti doble toque · aviso en `onError` global · localización en español · constantes en `core/config/app_config.dart` · borrar cuenta desde el perfil · tests.
 
-**SQL**: permisos en lista cerrada · sin `DELETE` en predicciones/pretemporada · vista `standings` eliminada · `search_path = ''` en todo · códigos de error `LQ001…LQ005` · invitaciones de 10 caracteres + 10 fallos/15 min · límites (10 ligas propias, 30 por usuario, 100 miembros) · `admin_score_preseason` valida 6 equipos distintos, campeón dentro y split cerrado · `admin_update_series` no mueve series ya empezadas · `lock_preseason` valida que los equipos existen · índices · `splits.is_current` · alias de perfil neutro (`user_xxxxxxxx`) · `delete_my_account`.
+**SQL**: permisos en lista cerrada · sin `DELETE` en predicciones/pretemporada · vista `standings` eliminada · `search_path = ''` en todo · códigos de error `LQ001…LQ005` · invitaciones de 10 caracteres + 10 fallos/15 min · límites (10 ligas propias, 30 por usuario, 100 miembros) · `admin_score_preseason` valida seis equipos y permite puntuar playoffs o campeón por separado sin borrar la otra categoría · `admin_update_series` no mueve series ya empezadas · `lock_preseason` valida que los equipos existen · índices · `splits.is_current` · alias de perfil neutro (`user_xxxxxxxx`) · `delete_my_account`.
 
 ## Cambios de comportamiento que debes conocer
 

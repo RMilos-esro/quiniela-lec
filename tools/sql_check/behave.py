@@ -8,7 +8,7 @@ now = dt.datetime.now(dt.timezone.utc)
 split_old, split_new = uuid.uuid4(), uuid.uuid4()
 admin.execute(pathlib.Path(HERE / 'baseline.sql').read_text())
 admin.execute("insert into splits values (%s,'Old',%s),(%s,'LEC Winter 2027',%s)", (split_old, now-dt.timedelta(days=300), split_new, now-dt.timedelta(days=1)))
-for f in [SQL / f'{n}.sql' for n in ('12_security_hardening','13_functions_v2','14_split_and_profiles')]:
+for f in [SQL / f'{n}.sql' for n in ('12_security_hardening','13_functions_v2','14_split_and_profiles','17_preseason_partial_scoring')]:
     admin.execute(pathlib.Path(f).read_text())
 
 def q(uid, sql, params=None, role='authenticated'):
@@ -105,7 +105,16 @@ check('campeon fuera de los 6 -> rechazado', 'campeon' in (err(U['E'], 'select a
 check('5 equipos -> rechazado', err(U['E'], 'select admin_score_preseason(%s,%s,%s)', (split_open, teams[0], d6[:5])) is not None)
 check('puntuar pretemporada OK', err(U['E'], 'select admin_score_preseason(%s,%s,%s)', (split_open, teams[0], d6)) is None)
 check('A: campeon 10 + 6 equipos x2 = 22', a("select sum(points) from point_events where user_id=%s and ref_key like 'pre:%%'", (U['A'],))[0][0] == 22)
+check('ref_key del campeon incluye el split', a("select count(*) from point_events where user_id=%s and split_id=%s and ref_key=('pre:' || %s::text || ':champion')", (U['A'], split_open, split_open))[0][0] == 1)
+check('ref_key de playoffs incluye el split', a("select count(*) from point_events where user_id=%s and split_id=%s and ref_key like ('pre:' || %s::text || ':playoff:%%')", (U['A'], split_open, split_open))[0][0] == 6)
 check('puntuar dos veces no duplica', err(U['E'], 'select admin_score_preseason(%s,%s,%s)', (split_open, teams[0], d6)) is None and a("select sum(points) from point_events where user_id=%s and ref_key like 'pre:%%'", (U['A'],))[0][0] == 22)
+check('campeon solo acepta lista nula', err(U['E'], 'select admin_score_preseason(%s,%s,%s)', (split_open, teams[1], None)) is None)
+check('campeon solo conserva puntos de playoffs', a("select sum(points) from point_events where user_id=%s and split_id=%s and reason='playoff_team'", (U['A'], split_open))[0][0] == 12)
+check('campeon solo recalcula solo esa categoria', a("select count(*) from point_events where user_id=%s and split_id=%s and reason='champion'", (U['A'], split_open))[0][0] == 0)
+check('recalcular ambas categorias restaura el campeon', err(U['E'], 'select admin_score_preseason(%s,%s,%s)', (split_open, teams[0], d6)) is None)
+check('playoffs solos aceptan campeon nulo', err(U['E'], 'select admin_score_preseason(%s,%s,%s)', (split_open, None, d6)) is None)
+check('playoffs solos conservan puntos de campeon', a("select sum(points) from point_events where user_id=%s and split_id=%s and reason='champion'", (U['A'], split_open))[0][0] == 10)
+check('no se puede puntuar con ambas categorias nulas', err(U['E'], 'select admin_score_preseason(%s,%s,%s)', (split_open, None, None)) is not None)
 
 print('\n[ligas]')
 lid = q(U['A'], "select create_league('Los Crack', 'desc')")[0][0]
